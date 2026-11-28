@@ -25,6 +25,8 @@ RUTAS_PUBLICAS = {
     ("post", "/api/v1/auth/reenviar-codigo/"),
     ("post", "/api/v1/auth/recuperar/"),
     ("post", "/api/v1/auth/restablecer/"),
+    ("post", "/api/v1/auth/2fa/verificar/"),  # t-31/st-211
+    ("get", "/api/v1/auth/llave-publica/"),
     ("get", "/api/schema/"),
     ("get", "/api/docs/"),
 }
@@ -35,13 +37,18 @@ RUTAS_PROTEGIDAS = (
     ("post", "/api/v1/auth/2fa/desactivar/"),
     ("post", "/api/v1/auth/privacidad/aceptar/"),
     ("post", "/api/v1/auth/cambiar-password/"),
+    ("post", "/api/v1/auth/logout-todo/"),
+    ("get", "/api/v1/auth/perfil/"),
+    ("patch", "/api/v1/auth/perfil/"),
     ("get", "/api/v1/auth/accesos/"),
+    ("post", "/api/v1/auth/eliminar-cuenta/"),  # t-23/st-174)
     ("get", "/api/v1/auditoria/"),
     ("get", "/api/v1/usuarios/"),
     ("post", "/api/v1/usuarios/"),
     ("patch", "/api/v1/usuarios/<uuid>/"),
     ("post", "/api/v1/usuarios/<uuid>/desactivar/"),
     ("post", "/api/v1/usuarios/<uuid>/reactivar/"),
+    ("patch", "/api/v1/usuarios/<uuid>/rol/"),
 )
 
 
@@ -143,6 +150,7 @@ def test_todo_metodo_api_esta_en_la_matriz_de_autorizacion():
         ("post", "/api/v1/auth/reenviar-codigo/", {}, 200),
         ("post", "/api/v1/auth/recuperar/", {}, 400),
         ("post", "/api/v1/auth/restablecer/", {}, 400),
+        ("post", "/api/v1/auth/2fa/verificar/", {}, 400),  # t-31/st-211
         ("get", "/api/schema/", None, 200),
         ("get", "/api/docs/", None, 200),
     ],
