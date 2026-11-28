@@ -15,6 +15,10 @@ requiere agregar índices duplicados ni modificar el modelo.
 | --- | --- | --- |
 | `LOWER(email)` | `models.UniqueConstraint(Lower("email"), name="email_unico_ci")` | Crea un índice único funcional que evita registrar dos correos que solo se diferencien por mayúsculas y minúsculas. |
 | `telefono` | `unique=True` en el campo `telefono` | Crea un índice único B-tree que permite localizar teléfonos y evita registrar el mismo número más de una vez. |
+| `estado` | `models.Index(fields=["estado"], name="usuario_estado_idx")` | Crea un índice B-tree que optimiza las consultas de filtrado por estado del usuario mediante el parámetro `?estado=`. |
+| `rol` | `models.Index(fields=["rol"], name="usuario_rol_idx")` | Crea un índice B-tree que optimiza las consultas de filtrado por rol del usuario mediante el parámetro `?rol=`. |
+
+Los índices `usuario_estado_idx` y `usuario_rol_idx` respaldan los filtros por estado y rol implementados en `UsuarioFilter`. A diferencia de los índices únicos de correo y teléfono, estos índices no imponen restricciones de unicidad; su propósito es mejorar el rendimiento de las consultas que filtran usuarios por dichos campos.
 
 PostgreSQL crea y mantiene los índices asociados a estas restricciones al
 aplicar las migraciones. No es necesario declarar otro `models.Index` para
