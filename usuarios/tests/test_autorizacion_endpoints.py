@@ -50,6 +50,7 @@ RUTAS_PROTEGIDAS = (
     ("post", "/api/v1/usuarios/<uuid>/desactivar/"),
     ("post", "/api/v1/usuarios/<uuid>/reactivar/"),
     ("patch", "/api/v1/usuarios/<uuid>/rol/"),
+    ("post", "/api/v1/usuarios/<uuid>/restablecer-password/"),  # t-19/st-156
 )
 
 def _rutas(patterns=None, prefijo=""):
