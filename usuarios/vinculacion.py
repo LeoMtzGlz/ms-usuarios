@@ -25,17 +25,17 @@ def vincular_entidad(usuario, tipo_entidad, entidad_id):
             headers=headers,
             timeout=settings.VINCULACION_TIMEOUT,
         )
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:  # InvalidURL no hereda de HTTPError
         logger.warning("Servicio de vinculación inalcanzable: %s", type(exc).__name__)
         raise ServicioExternoNoDisponible() from None
     estatus = resp.status_code
     if 200 <= estatus < 300:
         return
+    logger.warning("Servicio de vinculación respondió %s", estatus)  # solo el estatus
     if estatus == 404:
         raise EntidadNoEncontrada()
     if estatus == 409:
         raise EntidadYaVinculada()
     if estatus == 400:
         raise ValidationError({"vinculacion": ["El servicio externo rechazó los datos de la entidad."]})
-    logger.warning("Servicio de vinculación respondió %s", estatus)
     raise ServicioExternoNoDisponible()

@@ -98,3 +98,19 @@ def test_el_token_no_aparece_en_logs_ni_en_el_mensaje_del_error(caplog):
             _llamar(**kw)
         assert TOKEN not in str(exc.value)
     assert TOKEN not in caplog.text
+
+
+@pytest.mark.parametrize("status", [404, 409])
+def test_404_y_409_se_loguean_solo_con_el_estatus(caplog, status):
+    caplog.set_level(logging.DEBUG)
+    resp = _resp(status)
+    resp.text = "CUERPO-SECRETO"
+    with pytest.raises((EntidadNoEncontrada, EntidadYaVinculada)):
+        _llamar(resp)
+    assert f"respondió {status}" in caplog.text
+    assert TOKEN not in caplog.text and "CUERPO-SECRETO" not in caplog.text and URL not in caplog.text
+
+
+def test_url_malformada_es_503():
+    with pytest.raises(ServicioExternoNoDisponible):
+        _llamar(efecto=httpx.InvalidURL("url mala"))

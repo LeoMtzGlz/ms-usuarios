@@ -4,6 +4,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from rest_framework.exceptions import ValidationError
+
 from comun.errores import EntidadNoEncontrada, EntidadYaVinculada, ServicioExternoNoDisponible
 from notificaciones.models import Notificacion
 from usuarios.models import Usuario
@@ -58,6 +60,16 @@ def test_si_el_externo_falla_no_queda_usuario_ni_notificacion(cliente_admin, err
         respuesta = _alta(cliente_admin, vinculacion=VINCULACION)
     assert respuesta.status_code == estatus
     assert respuesta.json()["codigo"] == error.default_code
+    assert not Usuario.objects.filter(email=datos_validos()["correo"]).exists()
+    assert not Notificacion.objects.exists()
+
+
+def test_si_el_externo_responde_400_es_datos_invalidos_y_no_queda_nada(cliente_admin):  # noqa: F811
+    error = ValidationError({"vinculacion": ["El servicio externo rechazó los datos de la entidad."]})
+    with patch(VINCULAR, side_effect=error):
+        respuesta = _alta(cliente_admin, vinculacion=VINCULACION)
+    assert respuesta.status_code == 400
+    assert respuesta.json()["codigo"] == "datos_invalidos"
     assert not Usuario.objects.filter(email=datos_validos()["correo"]).exists()
     assert not Notificacion.objects.exists()
 

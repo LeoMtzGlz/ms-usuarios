@@ -53,8 +53,11 @@ El token y el cuerpo de la respuesta del externo nunca van a logs ni a la respue
 
 ### 5. Limitaciones
 
-- **Vinculación huérfana:** la llamada ocurre dentro de la transacción. Si el externo vincula con éxito pero después falla algo local (el aviso, o el commit), la cuenta se revierte pero la vinculación en el externo ya quedó hecha. No hay compensación automática; un reintento del alta con la misma entidad recibiría 409. Habría que desvincular manualmente o agregar una llamada compensatoria.
-- La llamada es síncrona: el alta tarda hasta `VINCULACION_TIMEOUT` si el externo está lento, y la transacción permanece abierta durante ese tiempo.
+- **Vinculación huérfana (caso más probable):** si el externo ya confirmó la vinculación pero la respuesta se pierde o vence el timeout de lectura, el alta responde 503 y se revierte la cuenta, pero el externo conserva el vínculo. Cada reintento con esa entidad responde 409 hasta que alguien lo corrija. Lo mismo pasa si algo local falla después (el aviso o el commit).
+- **Por acordar con gomez-d / el otro equipo:** idempotencia en el externo (reintento con el mismo `user_id` y entidad = éxito) o un `DELETE` compensatorio para desvincular. Hoy no hay ninguno.
+- **Timeout:** en httpx un único `timeout=5` se aplica por separado a conexión, escritura, lectura (por fragmento) y pool, así que el peor caso es varias veces `VINCULACION_TIMEOUT`, no una sola vez.
+- **Transacción abierta:** la transacción de base de datos y la entrada del índice único del correo siguen retenidas durante la llamada saliente, así que un alta concurrente con el mismo correo espera. Es aceptable para un endpoint solo de administradores y de baja frecuencia.
+- Un `VINCULACION_URL` mal formado responde 503 (y se registra el tipo de error), no 500.
 
 ### 6. Verificación
 
