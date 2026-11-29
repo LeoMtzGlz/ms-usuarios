@@ -32,7 +32,8 @@ Toda respuesta de error de la API tiene esta forma:
 | `google_no_configurado` | 503 | Falta `GOOGLE_CLIENT_ID` o no se pudo consultar a Google | Ocultar el botón de Google o mostrar "intenta más tarde" |
 | `dos_factores_ya_activo` | 400 | La verificación en dos pasos ya está activa en la cuenta | Informar que ya está activa; no repetir la activación |
 | `dos_factores_no_iniciado` | 400 | Se intentó confirmar sin haber solicitado antes la activación | Llevar al paso de activación (`POST /api/v1/auth/2fa/activar/`) |
-Las clases de Python que producen cada código están en `comun/errores.py`.
 | `entidad_no_encontrada` | 404 | El servicio externo no conoce la entidad indicada | Pedir que revise el identificador de la entidad |
 | `entidad_ya_vinculada` | 409 | La entidad ya está vinculada a otro usuario | Informar y pedir otra entidad |
 | `servicio_externo_no_disponible` | 503 | El servicio externo no respondió, falló o no está configurado | Mostrar "intenta más tarde" y reintentar |
+
+Las clases de Python que producen cada código están en `comun/errores.py`.
