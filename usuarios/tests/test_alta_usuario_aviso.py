@@ -34,6 +34,8 @@ def datos_validos(**cambios):
 def cliente_como(api_client, usuario):
     acceso = RefreshToken.for_user(usuario).access_token
     acceso["rol"] = usuario.rol
+    if usuario.rol == Rol.ADMINISTRADOR:
+        acceso["mfa"] = True
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {acceso}")
     return api_client
 
