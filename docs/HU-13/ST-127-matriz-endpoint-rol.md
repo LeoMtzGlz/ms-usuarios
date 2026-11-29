@@ -49,6 +49,7 @@ implementada.
 | `POST` | `/api/v1/usuarios/{id}/desactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-18 / ST-153 |
 | `POST` | `/api/v1/usuarios/{id}/reactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-18 / ST-153 |
 | `PATCH` | `/api/v1/usuarios/{id}/rol/` | Planeado | No | No | No | Sí | `EsAdministrador` | HU-14 / ST-131 |
+| `POST` | `/api/v1/usuarios/{id}/restablecer-password/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-19 / ST-156 |
 | `GET` | `/api/v1/auditoria/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-26 / ST-189 |
 
 ¹ El rol de dominio no concede acceso a `/admin/`; Django exige `is_staff=True`.
