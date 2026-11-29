@@ -34,6 +34,12 @@ PROXIES_CONFIABLES = env.list("PROXIES_CONFIABLES", default=[])
 # El backend lo usa como audiencia (aud) al verificar el ID token de Google. Vacío = login con Google desactivado.
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 
+# t-38/st-237 (HU-38): servicio externo al que se vincula el usuario operativo.
+# VINCULACION_URL vacía = no configurado (503). VINCULACION_TOKEN vacío = sin cabecera Authorization.
+VINCULACION_URL = env("VINCULACION_URL", default="")
+VINCULACION_TIMEOUT = env.float("VINCULACION_TIMEOUT", default=5)
+VINCULACION_TOKEN = env("VINCULACION_TOKEN", default="")
+
 # Application definition
 
 INSTALLED_APPS = [
