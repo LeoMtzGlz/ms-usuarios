@@ -47,6 +47,24 @@ def test_canal_whatsapp_se_respeta(api_client):
     assert CodigoVerificacion.objects.get(usuario=usuario).canal == Canal.WHATSAPP
 
 
+def test_canal_whatsapp_preferido_con_telefono_se_respeta(api_client):
+    usuario = UsuarioFactory(
+        telefono="+524431000003",
+        canal_preferido=Canal.WHATSAPP,
+    )
+
+    respuesta = api_client.post(
+        URL,
+        {"identificador": usuario.email},
+        format="json",
+    )
+
+    assert respuesta.status_code == 200
+    codigo = CodigoVerificacion.objects.get(usuario=usuario)
+    assert codigo.canal == Canal.WHATSAPP
+    assert Notificacion.objects.get(destinatario=usuario).canal == Canal.WHATSAPP
+
+
 def test_el_codigo_no_se_guarda_en_claro(api_client):
     usuario = UsuarioFactory()
     api_client.post(URL, {"identificador": usuario.email}, format="json")

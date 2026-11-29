@@ -21,7 +21,7 @@ En los flujos de recuperación de contraseña y reenvío de códigos, la respues
 - `usuarios/tests/test_reenvio.py`
 
 ## Resultado de las validaciones
-- Pruebas de usuarios y notificaciones: 564 aprobadas y 1 xfailed.
+- Suite `usuarios/tests/`: 741 aprobadas y 1 xfailed.
 - Ruff: `All checks passed!`
 - Migraciones: `No changes detected`.
 - `git diff --check`: sin errores.
