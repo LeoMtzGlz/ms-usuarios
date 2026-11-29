@@ -38,6 +38,7 @@ PLANTILLAS_CORREO = {
 ALIAS_PLANTILLAS = {
     "codigo_activacion": "activacion",
     "codigo_recuperacion": "recuperacion_password",
+    "password_cambiada": "cambio_password",
 }
 
 
