@@ -7,15 +7,15 @@ import logging
 import threading
 
 import pytest
+from django.conf import settings as settings_django
 from django.core.management import CommandError, call_command
 from django.db import connection, transaction
-from django.conf import settings
 from django.test import override_settings
 
 from notificaciones import worker
 from notificaciones.models import Notificacion
 
-TEMPLATES_REALES = settings.TEMPLATES
+TEMPLATES_REALES = settings_django.TEMPLATES
 
 PLANTILLAS_PRUEBA = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -80,6 +80,7 @@ def test_el_worker_pasa_el_html_al_canal(usuario, settings):
     worker.procesar_lote(obtener_canal=resolver_con(canal))
 
     assert canal.htmls[0] is not None
+    assert "<" in canal.htmls[0]
     assert "<" not in canal.enviados[0][2]
 
 

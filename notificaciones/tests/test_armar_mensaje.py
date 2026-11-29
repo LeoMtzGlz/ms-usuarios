@@ -55,3 +55,9 @@ def test_sin_plantilla_ni_texto_falla_sin_filtrar_el_codigo():
     with pytest.raises(TemplateDoesNotExist) as excinfo:
         armar_mensaje(noti("inexistente", {"codigo": "123456"}))
     assert "123456" not in str(excinfo.value)
+
+
+def test_activacion_muestra_los_minutos_que_pasa_el_llamador():
+    _, texto, html = armar_mensaje(noti("codigo_activacion", {"codigo": "123456", "nombre": "Ana", "minutos": 7}))
+    assert "7 minutos" in texto and "7 minutos" in html
+    assert "15 minutos" not in texto and "15 minutos" not in html
