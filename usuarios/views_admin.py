@@ -13,6 +13,7 @@ from comun.paginacion import PaginacionDe20
 from comun.permisos import EsAdministrador, permisos_por_defecto_mas
 from notificaciones.models import CanalNotificacion
 from notificaciones.services import notificar
+from usuarios.anonimizacion import esta_anonimizado  # t-19/st-156
 from usuarios.bloqueos import con_bloqueada
 from usuarios.contrasenas import generar_contrasena_temporal
 from usuarios.filtros import UsuarioFilter
@@ -260,4 +261,58 @@ class CambiarRolView(GenericAPIView):
             {"id": str(usuario.pk), "rol": usuario.rol},
             status=status.HTTP_200_OK,
         )
-    
+
+
+# t-19/st-156: contraseña temporal nueva para un usuario (HU-19)
+RespuestaContrasenaTemporal = inline_serializer(
+    name="RestablecerPasswordUsuarioRespuesta",
+    fields={
+        "id": serializers.UUIDField(),
+        "contrasena_temporal": serializers.CharField(help_text="Se devuelve una sola vez."),
+    },
+)
+
+
+class RestablecerPasswordUsuarioView(GenericAPIView):
+    """POST /api/v1/usuarios/{id}/restablecer-password/ · solo administradores (HU-19 / ST-156).
+
+    Genera una contraseña temporal nueva con el mismo generador del alta (HU-15), la guarda con
+    hash, marca debe_cambiar_password=True e incrementa token_version, con lo que los refresh
+    tokens emitidos antes ya no renuevan. La contraseña temporal se devuelve una sola vez en la
+    respuesta y no se guarda en la bitácora ni en ningún otro lado. No envía ningún aviso: está
+    pensado para quien no tiene correo ni WhatsApp a la mano.
+    """
+
+    permission_classes = permisos_por_defecto_mas(EsAdministrador)
+    queryset = Usuario.objects.all()
+
+    @extend_schema(
+        summary="Dar una contraseña temporal nueva a un usuario (solo admin)",
+        request=None,
+        responses={
+            200: RespuestaContrasenaTemporal,
+            400: OpenApiResponse(description="La cuenta fue eliminada (anonimizada)"),
+            401: OpenApiResponse(description="Sin token"),
+            403: OpenApiResponse(description="No es administrador"),
+            404: OpenApiResponse(description="Usuario no existe"),
+        },
+        tags=["usuarios"],
+    )
+    def post(self, request, *args, **kwargs):
+        usuario = self.get_object()
+        if esta_anonimizado(usuario):  # su contraseña inutilizable es parte del contrato de HU-23
+            raise serializers.ValidationError("Esta cuenta fue eliminada; no se le puede dar una contraseña.")
+
+        contrasena = generar_contrasena_temporal()
+        usuario.set_password(contrasena)  # guarda el hash, nunca el texto
+        usuario.debe_cambiar_password = True
+        usuario.token_version += 1  # los refresh tokens anteriores ya no renuevan (ver tokens.py)
+        usuario.save(update_fields=["password", "debe_cambiar_password", "token_version"])
+
+        # Mismo criterio que alta_usuario y usuario_editado: el evento es del administrador y lleva
+        # el id de la cuenta afectada. La contraseña no va a la bitácora.
+        registrar_evento("password_restablecido", request.user, request, restablecido_id=str(usuario.pk))
+
+        respuesta = Response({"id": str(usuario.pk), "contrasena_temporal": contrasena})
+        respuesta["Cache-Control"] = "no-store"  # la contraseña no debe quedar en cachés
+        return respuesta
