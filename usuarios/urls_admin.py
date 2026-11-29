@@ -5,6 +5,7 @@ from usuarios.views_admin import (
     CambiarRolView,  # t-14/st-131
     DesactivarUsuarioView,  # t-18/st-153
     ReactivarUsuarioView,  # t-18/st-153
+    RestablecerPasswordUsuarioView,  # t-19/st-156
     UsuarioDetalleView,
     UsuariosView,
 )
@@ -17,4 +18,9 @@ urlpatterns = [
     path("<uuid:pk>/desactivar/", DesactivarUsuarioView.as_view(), name="usuario-desactivar"),  # t-18/st-153
     path("<uuid:pk>/reactivar/", ReactivarUsuarioView.as_view(), name="usuario-reactivar"),  # t-18/st-153
     path("<uuid:pk>/rol/", CambiarRolView.as_view(), name="usuario-rol"),  # t-14/st-131 (PATCH)
+    path(
+        "<uuid:pk>/restablecer-password/",
+        RestablecerPasswordUsuarioView.as_view(),
+        name="usuario-restablecer-password",
+    ),  # t-19/st-156
 ]
