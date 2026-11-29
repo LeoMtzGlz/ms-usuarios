@@ -156,7 +156,7 @@ def test_si_falla_el_encolado_tampoco_queda_la_cuenta(cliente_admin, monkeypatch
     assert not Notificacion.objects.exists()
 
 
-# --- Entrega real ----------------------------------
+# --- Entrega real ---
 
 
 @override_settings(

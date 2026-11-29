@@ -194,9 +194,9 @@ def procesar(notificacion: Notificacion, obtener_canal) -> str:
     try:
         # Savepoint: si algo falla aquí, el resto del lote sigue con la transacción sana.
         with transaction.atomic():
-            asunto, texto, _html = armar_mensaje(notificacion)
+            asunto, texto, html = armar_mensaje(notificacion)
             canal = obtener_canal(notificacion.canal)
-            canal.enviar(destino_de(notificacion), asunto, texto)
+            canal.enviar(destino_de(notificacion), asunto, texto, html)
             marcar_enviada(notificacion)
     except Exception as exc:  # cualquier fallo de una notificación no debe tumbar al worker
         logger.warning(
