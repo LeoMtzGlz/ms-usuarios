@@ -157,6 +157,7 @@ class LogoutView(APIView):
         serializer = LogoutSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        registrar_evento("logout", request.user, request)
 
         return Response(
             {"mensaje": "Sesión cerrada correctamente."},
