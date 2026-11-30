@@ -26,6 +26,7 @@ implementada.
 | `GET` | `/api/docs/` | Disponible | Sí | Sí | Sí | Sí | Pública (`drf-spectacular`) | T-05 |
 | `GET`, `POST` | `/admin/` y sus rutas internas | Disponible | No | No¹ | No¹ | No¹ | `is_staff` de Django | T-02 |
 | `POST` | `/api/v1/auth/login/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` | HU-05 / ST-82 |
+| `POST` | `/api/v1/auth/google/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` | HU-33 / ST-219 |
 | `GET` | `/api/v1/auth/privacidad/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` | HU-29 / ST-201 |
 | `POST` | `/api/v1/auth/privacidad/aceptar/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` + `ContrasenaDefinitiva` | HU-29 / ST-201 |
 | `POST` | `/api/v1/auth/2fa/activar/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` + `ContrasenaDefinitiva` | HU-30 / ST-206 |
@@ -48,6 +49,7 @@ implementada.
 | `POST` | `/api/v1/usuarios/{id}/desactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-18 / ST-153 |
 | `POST` | `/api/v1/usuarios/{id}/reactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-18 / ST-153 |
 | `PATCH` | `/api/v1/usuarios/{id}/rol/` | Planeado | No | No | No | Sí | `EsAdministrador` | HU-14 / ST-131 |
+| `POST` | `/api/v1/usuarios/{id}/restablecer-password/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-19 / ST-156 |
 | `GET` | `/api/v1/auditoria/` | Disponible | No | No | No | Sí | `EsAdministrador` | HU-26 / ST-189 |
 
 ¹ El rol de dominio no concede acceso a `/admin/`; Django exige `is_staff=True`.
