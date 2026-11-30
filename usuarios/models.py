@@ -316,4 +316,4 @@ class PerfilOperativo(models.Model):
 
     def __str__(self):
         return f"Perfil operativo de {self.usuario_id} ({self.vehiculo or 'sin vehículo'})"
-        
+    
