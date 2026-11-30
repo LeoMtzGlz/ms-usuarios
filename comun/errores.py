@@ -57,6 +57,24 @@ class GoogleNoConfigurado(exceptions.APIException):
     default_code = "google_no_configurado"
 
 
+# t-38/st-237: vinculación con el servicio externo
+class EntidadNoEncontrada(exceptions.NotFound):
+    default_detail = "La entidad indicada no existe en el servicio externo."
+    default_code = "entidad_no_encontrada"
+
+
+class EntidadYaVinculada(exceptions.APIException):
+    status_code = 409
+    default_detail = "La entidad indicada ya está vinculada a otro usuario."
+    default_code = "entidad_ya_vinculada"
+
+
+class ServicioExternoNoDisponible(exceptions.APIException):
+    status_code = 503
+    default_detail = "No se pudo vincular con el servicio externo. Intenta más tarde."
+    default_code = "servicio_externo_no_disponible"
+
+
 class UnicoAdministrador(exceptions.PermissionDenied):
     default_detail = "Eres el único administrador activo. Nombra a otro antes de eliminar tu cuenta."
     default_code = "unico_administrador"
