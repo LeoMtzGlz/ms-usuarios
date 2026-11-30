@@ -1,12 +1,13 @@
 from django.conf import settings
 from .models import Notificacion, CanalNotificacion
-from .canales import Canal, CanalConsola, CanalCorreo
+from .canales import Canal, CanalConsola, CanalCorreo, CanalWhatsApp
 from .plantillas import ALIAS_PLANTILLAS, PLANTILLAS_CORREO, renderizar_plantilla_correo
 
 # t-10/st-51: clase que envía cada canal. T-09 agrega aquí CanalWhatsApp.
 CLASES_CANAL = {
     CanalNotificacion.CONSOLA: CanalConsola,
     CanalNotificacion.CORREO: CanalCorreo,
+    CanalNotificacion.WHATSAPP: CanalWhatsApp,
 }
 
 
