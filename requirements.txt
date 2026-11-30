@@ -17,4 +17,5 @@ user-agents==2.2.0 # t-22/st-167: dispositivo legible en el historial de accesos
 qrcode[pil]==8.2 #t-30/st-206
 django-filter==26.2 # t-16/st-145
 httpx==0.29.0  # t-09/st-48
-google-auth  # t-33/st-219: faltaba en development, sin esto el CI truena en login_google.py
+google-auth  # t-33/st-219: faltaba en development
+requests  # t-33/st-219: lo necesita google-auth
