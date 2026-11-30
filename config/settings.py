@@ -226,7 +226,46 @@ PASSWORD_HASHERS = [
 SPECTACULAR_SETTINGS = {
     "TITLE": "Servicios de usuario API",
     "DESCRIPTION": "Documentación de la API del microservicio de usuario.",
-    "VERSION": "1.0.0"
+    "VERSION": "1.0.0",
+    # t-38/st-238: publicar también el contrato de comunicación saliente.
+    "APPEND_COMPONENTS": {
+        "schemas": {
+            "EntidadVinculable": {
+                "type": "object",
+                "description": "Entidad externa que se solicita vincular.",
+                "properties": {
+                    "tipo": {
+                        "type": "string",
+                        "description": "Tipo genérico de entidad externa.",
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "UUID de la entidad en el servicio externo.",
+                    },
+                },
+                "required": ["tipo", "id"],
+            },
+            "SolicitudVinculacionExterna": {
+                "type": "object",
+                "description": (
+                    "Payload que ms-usuarios envía al servicio externo "
+                    "para vincular una cuenta."
+                ),
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "UUID del usuario creado en ms-usuarios.",
+                    },
+                    "entidad": {
+                        "$ref": "#/components/schemas/EntidadVinculable",
+                    },
+                },
+                "required": ["user_id", "entidad"],
+            },
+        },
+    },
 }
 
 # --- t-05/st-80: Backend de autenticación por correo o teléfono ------------------

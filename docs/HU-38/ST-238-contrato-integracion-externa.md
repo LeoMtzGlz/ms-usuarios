@@ -1,6 +1,6 @@
 # ST-238 – Definir el contrato genérico de integración y documentarlo en OpenAPI
 
-**Estado:** En desarrollo
+**Estado:** En revisión
 **Responsable:** Daniel Gómez Villaseñor (gomez-d)
 **Subtarea:** ST-238
 
@@ -47,31 +47,57 @@ El servicio externo almacenará el `user_id` como referencia, sin establecer una
 
 ## Implementación
 
-- Se documentará el objeto opcional `vinculacion` en el esquema de petición de `POST /api/v1/usuarios/`.
-- Se definirán esquemas reutilizables de OpenAPI para la información de vinculación, la entidad externa y las respuestas de error, reutilizando el esquema común del proyecto cuando corresponda.
-- Se agregarán ejemplos de petición con y sin vinculación.
-- Se documentará el formato estándar de errores `{codigo, mensaje, campos}`.
-- Se contemplarán los errores de datos inválidos, entidad inexistente, entidad ya vinculada y servicio externo no disponible.
-- Se conservarán los permisos y mecanismos de autenticación existentes para el endpoint de alta.
-- Se documentará que la comunicación con el servicio externo requiere un timeout y que su implementación corresponde a ST-237.
-- Se distinguirá la autenticación del cliente frente a `ms-usuarios` de la autenticación entre microservicios.
-- Se dejarán identificados los detalles pendientes de confirmación: ruta externa, respuesta exitosa, mecanismo de autenticación entre servicios, timeout exacto y comportamiento de idempotencia.
+- Se documenta el objeto opcional `vinculacion` en el esquema de petición de `POST /api/v1/usuarios/`.
+- Se definen esquemas reutilizables para los datos de vinculación, la entidad externa y las respuestas de error.
+- Se publican los esquemas `EntidadVinculable` y `SolicitudVinculacionExterna` en `components.schemas` del documento OpenAPI generado mediante `APPEND_COMPONENTS` de drf-spectacular.
+- Se incluyen ejemplos de petición con y sin vinculación.
+- Se documenta el formato estándar de errores `{codigo, mensaje, campos}`.
+- La omisión de `vinculacion` conserva el comportamiento habitual del alta de usuarios.
+- El adaptador envía al servicio externo un payload con `user_id` y `entidad`, que contiene `tipo` e `id`.
+- La comunicación externa utiliza `VINCULACION_URL` para configurar la dirección del servicio, `VINCULACION_TIMEOUT` para establecer el tiempo límite (5 segundos por defecto) y `VINCULACION_TOKEN` para configurar opcionalmente el token Bearer.
+- Cualquier respuesta HTTP 2xx del servicio externo se considera exitosa.
+- Los errores de la integración se traducen de la siguiente manera:
+  - `400`: datos inválidos (`datos_invalidos`).
+  - `404`: entidad no encontrada (`entidad_no_encontrada`).
+  - `409`: entidad ya vinculada (`entidad_ya_vinculada`).
+  - `503`: servicio externo no disponible, incluyendo fallos de conexión y respuestas con estados HTTP distintos de los contemplados (`400`, `404` y `409`).
+- La respuesta de alta exitosa de `ms-usuarios` utiliza HTTP `201`; este resultado es independiente del código HTTP recibido del servicio externo.
+- Se conservan los permisos y mecanismos de autenticación existentes para el endpoint de alta.
 
-Los estatus HTTP considerados para la integración son `200`, `400`, `404`, `409` y `503`, sujetos a confirmación con la implementación del servicio externo. De igual manera, los códigos específicos de error documentados serán considerados propuestas hasta que se implementen y confirmen.
+### Acuerdos pendientes con el equipo externo
+
+- Ruta definitiva del endpoint del servicio externo.
+- Mecanismo de autenticación entre microservicios.
+- Confirmación del formato de la respuesta exitosa.
+- Acuerdo sobre idempotencia y mecanismo de compensación ante fallos.
+- Confirmación del timeout y de las condiciones de disponibilidad acordadas entre ambos equipos. Actualmente, `ms-usuarios` utiliza un valor predeterminado de 5 segundos, configurable mediante `VINCULACION_TIMEOUT`.
+
+Los detalles pendientes no se consideran acuerdos definitivos y deberán confirmarse con el equipo responsable del servicio externo.
+
 
 ## Resultado
 
-Se contará con un contrato genérico documentado en OpenAPI para solicitar la vinculación de una cuenta de `ms-usuarios` con una entidad administrada por otro microservicio.
+Se cuenta con un contrato genérico documentado para solicitar la vinculación de una cuenta de `ms-usuarios` con una entidad administrada por otro microservicio.
 
-La documentación permitirá identificar claramente los datos que recibe `ms-usuarios`, la estructura que enviará el adaptador al servicio externo, los errores contemplados y las condiciones de seguridad y disponibilidad de la integración.
+La documentación y los esquemas OpenAPI permiten identificar:
 
-El alcance de esta subtarea no incluye implementar la comunicación HTTP ni las validaciones contra el servicio externo, correspondientes a ST-237. Tampoco incluye las pruebas con el servicio simulado, correspondientes a ST-239.
+- Los datos que recibe `ms-usuarios` durante el alta de usuarios.
+- La estructura que el adaptador envía al servicio externo.
+- Los errores que puede devolver la integración y su correspondencia con los códigos HTTP.
+- La configuración del timeout y del mecanismo opcional de autenticación.
+- Los acuerdos que siguen pendientes de confirmación con el equipo del servicio externo.
+
+Los esquemas `EntidadVinculable` y `SolicitudVinculacionExterna` están publicados en `components.schemas` del documento OpenAPI.
+
+El alcance de esta subtarea es la documentación del contrato. La implementación de la comunicación HTTP corresponde a ST-237 y las pruebas con el servicio simulado corresponden a ST-239.
 
 ## Validaciones
 
-- `ruff check .`: pendiente.
-- `python manage.py makemigrations --check --dry-run`: pendiente.
-- `python manage.py migrate`: pendiente.
-- `pytest`: pendiente.
-- `git diff --check`: pendiente.
-- Generación y revisión del esquema OpenAPI: pendiente.
+- `docker compose run --rm api ruff check .`: aprobado; todos los checks pasaron.
+- `docker compose run --rm api python manage.py makemigrations --check --dry-run`: aprobado; no se detectaron cambios en las migraciones.
+- `docker compose run --rm api python manage.py migrate`: aprobado; no había migraciones pendientes por aplicar.
+- `docker compose run --rm api pytest`: aprobado; 1105 pruebas pasaron y 1 quedó como `xfail` (fallo esperado). No hubo pruebas fallidas.
+- `git diff --check`: aprobado; no se detectaron errores de espacios en blanco ni de formato en el diff.
+- Generación del esquema OpenAPI: ejecutada correctamente.
+- Publicación de `EntidadVinculable` y `SolicitudVinculacionExterna` en `components.schemas`: verificada.
+- Validación global del esquema OpenAPI con `--validate`: ejecutada; reportó 1 advertencia y 30 errores (10 únicos) relacionados con la inferencia de esquemas en otras vistas del proyecto. No se considera una validación global limpia y esos problemas son ajenos al alcance de ST-238.
