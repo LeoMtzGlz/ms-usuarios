@@ -1,10 +1,10 @@
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
-from django.conf import settings
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 
-from drf_spectacular.utils import extend_schema, OpenApiResponse
-
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -14,13 +14,18 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 # --- Imports para el Login (ST-82) ---
 from comun.eventos import registrar_evento
 from usuarios.codigos import generar_codigo
+from usuarios.llaves import jwks_desde_pem
 from usuarios.models import Canal, Estado, Proposito, Usuario
 from usuarios.serializers import (
     ActivarSerializer,
     CambiarPasswordSerializer,
     RegistroSerializer,
 )
-from usuarios.tokens import CustomTokenObtainPairSerializer, CustomTokenRefreshSerializer
+from usuarios.tokens import (
+    CustomTokenObtainPairSerializer,
+    CustomTokenRefreshSerializer,
+    LogoutSerializer,
+)
 
 class RegistroRespuestaSerializer(RegistroSerializer):
     """Solo documenta el 201 (OpenAPI); la vista arma el cuerpo a mano."""
@@ -126,6 +131,89 @@ class CustomTokenRefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
     authentication_classes = []
     serializer_class = CustomTokenRefreshSerializer
+
+# t-08/st-94: Cierre de sesión mediante revocación del refresh token.
+class LogoutView(APIView):
+    """HU-08 / ST-94: POST /api/v1/auth/logout/
+
+    Requiere un access válido y revoca el refresh del mismo usuario.
+    Solo exige IsAuthenticated: debe funcionar también con contraseña temporal.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=LogoutSerializer,
+        responses={
+            200: OpenApiResponse(description="Sesión cerrada (también si ya estaba cerrada)"),
+            400: OpenApiResponse(description="Falta el refresh token"),
+            401: OpenApiResponse(description="Sin access válido, o refresh inválido o vencido"),
+            403: OpenApiResponse(description="El refresh pertenece a otro usuario"),
+        },
+        tags=["auth"],
+        summary="Cerrar sesión e invalidar el refresh token",
+    )
+    def post(self, request):
+        serializer = LogoutSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        registrar_evento("logout", request.user, request)
+
+        return Response(
+            {"mensaje": "Sesión cerrada correctamente."},
+            status=status.HTTP_200_OK,
+        )
+    
+# t-14/st-135
+class LlavePublicaClaveSerializer(serializers.Serializer):
+    kty = serializers.CharField()
+    use = serializers.CharField()
+    alg = serializers.CharField()
+    kid = serializers.CharField()
+    n = serializers.CharField()
+    e = serializers.CharField()
+
+
+class LlavePublicaRespuestaSerializer(serializers.Serializer):
+    keys = LlavePublicaClaveSerializer(many=True)
+
+
+class LlavePublicaErrorSerializer(serializers.Serializer):
+    codigo = serializers.CharField()
+    mensaje = serializers.CharField()
+    campos = serializers.DictField()
+
+
+class LlavePublicaView(APIView):
+    """T-14/ST-135: publica la llave de verificación RS256 como JWKS."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(
+        tags=["auth"],
+        summary="Descargar la llave pública de verificación",
+        responses={
+            200: LlavePublicaRespuestaSerializer,
+            503: LlavePublicaErrorSerializer,
+        },
+    )
+    def get(self, request):
+        try:
+            contenido = jwks_desde_pem(settings.SIMPLE_JWT["VERIFYING_KEY"])
+        except (KeyError, TypeError, ValueError):
+            return Response(
+                {
+                    "codigo": "llave_publica_no_configurada",
+                    "mensaje": "La llave pública no está disponible.",
+                    "campos": {},
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        respuesta = Response(contenido)
+        patch_cache_control(respuesta, public=True, max_age=60 * 60)
+        return respuesta
 
 # ==========================================
 # Vistas para HU-29 (Aviso de Privacidad) - t-29/st-201
