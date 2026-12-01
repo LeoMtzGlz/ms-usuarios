@@ -14,11 +14,13 @@ from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.template import TemplateDoesNotExist
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from notificaciones.models import CanalNotificacion, Notificacion
+from notificaciones.plantillas import ALIAS_PLANTILLAS, PLANTILLAS_CORREO, renderizar_plantilla_correo
 from notificaciones.services import contar_envios_hoy  # t-11/st-56
 
 logger = logging.getLogger("svc.notificaciones")
@@ -70,23 +72,35 @@ def tomar_pendientes(tamano: int = TAMANO_LOTE, excluir_canales=()) -> list[Noti
 
 
 def destino_de(notificacion: Notificacion) -> str:
+    destino_verificacion = (notificacion.contexto or {}).get("destino_verificacion")
+    if destino_verificacion:
+        return str(destino_verificacion)
     usuario = notificacion.destinatario
     if notificacion.canal == CanalNotificacion.WHATSAPP:
         return usuario.telefono or ""
     return usuario.email
 
 
-def armar_mensaje(notificacion: Notificacion) -> tuple[str, str]:
-    """Devuelve (asunto, texto) con la plantilla ``notificaciones/<plantilla>.txt``.
+def armar_mensaje(notificacion: Notificacion) -> tuple[str, str, str | None]:
+    """Devuelve (asunto, texto, html) con esta cadena de respaldo:
 
-    La interfaz Canal de st-35 recibe el texto ya armado, así que lo arma el worker.
-    Las plantillas .txt las crea t-08/st-42; mientras no existan, la notificación queda
-    fallida con TemplateDoesNotExist y el resto del lote sigue.
+    1. plantilla de correo del mapa (con alias) -> asunto, texto y html;
+    2. ``notificaciones/<plantilla>.txt`` -> html None;
+    3. ``contexto["texto"]`` -> html None;
+    4. si nada aplica, TemplateDoesNotExist (nunca se manda el contexto crudo, lleva códigos).
     """
     contexto = notificacion.contexto or {}
-    texto = render_to_string(f"notificaciones/{notificacion.plantilla}.txt", contexto)
+    plantilla = notificacion.plantilla
+    if ALIAS_PLANTILLAS.get(plantilla, plantilla) in PLANTILLAS_CORREO:
+        return renderizar_plantilla_correo(plantilla, contexto)
     asunto = contexto.get("asunto") or ASUNTO_POR_DEFECTO
-    return asunto, texto.strip()
+    try:
+        texto = render_to_string(f"notificaciones/{plantilla}.txt", contexto)
+    except TemplateDoesNotExist:
+        if contexto.get("texto"):
+            return asunto, contexto["texto"], None
+        raise
+    return asunto, texto.strip(), None
 
 
 # t-11/st-57: setting con el tope diario de cada canal. Consola no tiene tope.
@@ -207,7 +221,11 @@ def manejar_fallo(notificacion: Notificacion, exc: Exception) -> None:
     contexto = notificacion.contexto
     try:
         with transaction.atomic():  # savepoint: copia y marca fallida son todo o nada
-            if notificacion.canal == CanalNotificacion.WHATSAPP and not codigo_vencido(notificacion):
+            if (
+                notificacion.canal == CanalNotificacion.WHATSAPP
+                and not codigo_vencido(notificacion)
+                and not (notificacion.contexto or {}).get("destino_verificacion")
+            ):
                 crear_respaldo_por_correo(notificacion)
             marcar_fallida(notificacion, error)
     except Exception as exc_respaldo:
@@ -241,12 +259,8 @@ def procesar(notificacion: Notificacion, obtener_canal) -> str:
     try:
         # Savepoint: si algo falla aquí, el resto del lote sigue con la transacción sana.
         with transaction.atomic():
-            asunto, texto = armar_mensaje(notificacion)
+            asunto, texto, html = armar_mensaje(notificacion)
             canal = obtener_canal(notificacion.canal)
-            destino = destino_de(notificacion)
-            contexto = notificacion.contexto or {}
-            codigo = contexto.get("codigo")
-            canal.enviar(destino, asunto, texto, codigo=codigo)
             marcar_enviada(notificacion)
     except Exception as exc:  # cualquier fallo de una notificación no debe tumbar al worker
         logger.warning(

@@ -42,6 +42,8 @@ RUTAS_PROTEGIDAS = (
     ("post", "/api/v1/auth/logout-todo/"),
     ("get", "/api/v1/auth/perfil/"),
     ("patch", "/api/v1/auth/perfil/"),
+    ("post", "/api/v1/auth/perfil/contacto/solicitar/"),
+    ("post", "/api/v1/auth/perfil/contacto/confirmar/"),
     ("get", "/api/v1/auth/accesos/"),
     ("post", "/api/v1/auth/eliminar-cuenta/"),  # t-23/st-174)
     ("get", "/api/v1/auditoria/"),
@@ -105,6 +107,8 @@ def _ruta_para_peticion(ruta):
 def _autenticar(api_client, usuario, **claims):
     acceso = RefreshToken.for_user(usuario).access_token
     acceso["rol"] = usuario.rol
+    if usuario.rol == Rol.ADMINISTRADOR:
+        acceso["mfa"] = True
     for nombre, valor in claims.items():
         acceso[nombre] = valor
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {acceso}")

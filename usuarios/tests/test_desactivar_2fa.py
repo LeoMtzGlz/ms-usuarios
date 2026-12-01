@@ -89,7 +89,7 @@ def test_el_aviso_se_puede_armar_y_no_lleva_datos_secretos():
     codigo = _codigo(secreto)
     _desactivar(cliente, PASSWORD_PRUEBA, codigo)
     aviso = Notificacion.objects.get(destinatario=usuario)
-    asunto, texto = armar_mensaje(aviso)  # la plantilla .txt que usa el worker
+    asunto, texto, _html = armar_mensaje(aviso)  # la plantilla .txt que usa el worker
     assert asunto == "Se desactivó la verificación en dos pasos"
     assert "Hola Ana" in texto
     assert "se desactivó" in texto

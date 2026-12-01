@@ -18,6 +18,11 @@ from usuarios.bloqueos import con_bloqueada
 from usuarios.contrasenas import generar_contrasena_temporal
 from usuarios.filtros import UsuarioFilter
 from usuarios.models import Estado, Usuario  # t-18/st-153
+from usuarios.openapi_vinculacion import (  # t-38/st-237
+    AltaUsuarioConVinculacionSchemaSerializer,
+    ErrorVinculacionSerializer,
+    VinculacionRequestSerializer,
+)
 from usuarios.serializers_admin import (
     CAMPOS_EDITABLES,
     AltaUsuarioSerializer,
@@ -25,6 +30,7 @@ from usuarios.serializers_admin import (
     EdicionUsuarioSerializer,
     UsuarioListaSerializer,
 )
+from usuarios.vinculacion import vincular_entidad  # t-38/st-237
 
 PLANTILLA_CUENTA_CREADA = "cuenta_creada"  # notificaciones/plantillas.py
 
@@ -76,14 +82,30 @@ class UsuariosView(ListModelMixin, GenericAPIView):
     def get(self, request):
         return self.list(request)
 
-    @extend_schema(request=AltaUsuarioSerializer, responses={201: RespuestaAlta}, tags=["usuarios"])
+    @extend_schema(
+        request=AltaUsuarioConVinculacionSchemaSerializer,
+        responses={
+            201: RespuestaAlta,
+            **{c: ErrorVinculacionSerializer for c in (400, 404, 409, 503)},
+        },
+        tags=["usuarios"],
+    )
     def post(self, request):
         serializer = AltaUsuarioSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # ST-237: `vinculacion` es opcional; se valida antes de crear nada
+        vinculacion = None
+        if request.data.get("vinculacion") is not None:
+            v = VinculacionRequestSerializer(data=request.data["vinculacion"])
+            v.is_valid(raise_exception=True)
+            vinculacion = v.validated_data
 
         contrasena = generar_contrasena_temporal()
         with transaction.atomic():
             usuario = serializer.save(contrasena=contrasena)
+            # ST-237: si el externo falla, se revierte el alta completa
+            if vinculacion:
+                vincular_entidad(usuario, vinculacion["tipo_entidad"], vinculacion["entidad_id"])
             # ST-142: el aviso se encola en la misma transacción: si falla, tampoco queda la cuenta.
             # El contexto no lleva la contraseña: la bandeja de salida la guardaría en la base.
             notificar(
@@ -253,9 +275,19 @@ class CambiarRolView(GenericAPIView):
 
         nuevo_rol = serializer.validated_data["rol"]
         if usuario.rol != nuevo_rol:
+            rol_anterior = usuario.rol
             usuario.rol = nuevo_rol
             usuario.token_version += 1
             usuario.save(update_fields=["rol", "token_version"])
+            # t-14/st-132: registra en la bitácora quién cambió el rol, a quién y los roles anterior y nuevo
+            registrar_evento(
+                "rol_cambiado",
+                request.user,
+                request,
+                usuario_id=str(usuario.pk),
+                rol_anterior=rol_anterior,
+                rol_nuevo=nuevo_rol,
+            )
 
         return Response(
             {"id": str(usuario.pk), "rol": usuario.rol},

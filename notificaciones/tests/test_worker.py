@@ -7,12 +7,15 @@ import logging
 import threading
 
 import pytest
+from django.conf import settings as settings_django
 from django.core.management import CommandError, call_command
 from django.db import connection, transaction
 from django.test import override_settings
 
 from notificaciones import worker
 from notificaciones.models import Notificacion
+
+TEMPLATES_REALES = settings_django.TEMPLATES
 
 PLANTILLAS_PRUEBA = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -27,12 +30,14 @@ PLANTILLAS_PRUEBA = [{
 class CanalFalso:
     def __init__(self, falla_con=None):
         self.enviados = []
+        self.htmls = []
         self.falla_con = falla_con
 
     def enviar(self, destino, asunto, texto, html=None, codigo=None):
         if self.falla_con:
             raise self.falla_con
         self.enviados.append((destino, asunto, texto))
+        self.htmls.append(html)
 
 def resolver_con(canal):
     """Sustituye a obtener_canal(canal) de T-07: devuelve siempre el canal falso."""
@@ -63,6 +68,19 @@ def test_pendiente_pasa_a_enviada_y_se_vacia_el_codigo(usuario):
     assert noti.estado == Notificacion.ESTADO_ENVIADA
     assert noti.contexto == {}
     assert canal.enviados == [(usuario.email, worker.ASUNTO_POR_DEFECTO, "Tu código es 123456")]
+
+
+@pytest.mark.django_db
+def test_el_worker_pasa_el_html_al_canal(usuario, settings):
+    settings.TEMPLATES = TEMPLATES_REALES  # las plantillas de correo viven en disco, no en memoria
+    crear(usuario, plantilla="cuenta_creada", contexto={"nombre": "Ana", "correo": usuario.email})
+    canal = CanalFalso()
+
+    worker.procesar_lote(obtener_canal=resolver_con(canal))
+
+    assert canal.htmls[0] is not None
+    assert "<" in canal.htmls[0]
+    assert "<" not in canal.enviados[0][2]
 
 
 @pytest.mark.django_db

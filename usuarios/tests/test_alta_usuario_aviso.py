@@ -34,6 +34,8 @@ def datos_validos(**cambios):
 def cliente_como(api_client, usuario):
     acceso = RefreshToken.for_user(usuario).access_token
     acceso["rol"] = usuario.rol
+    if usuario.rol == Rol.ADMINISTRADOR:
+        acceso["mfa"] = True
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {acceso}")
     return api_client
 
@@ -156,16 +158,9 @@ def test_si_falla_el_encolado_tampoco_queda_la_cuenta(cliente_admin, monkeypatch
     assert not Notificacion.objects.exists()
 
 
-# --- Entrega real: pendiente fuera de esta subtarea ----------------------------------
+# --- Entrega real ---
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="El worker arma el mensaje con notificaciones/<plantilla>.txt (worker.armar_mensaje), pero esas "
-    "plantillas no existen: solo hay .html en correo/ y el worker no llama a preparar_contenido_notificacion. "
-    "Hoy ninguna notificación con plantilla sale (T-08/T-10). Al integrarlo, esta prueba pasará y habrá que "
-    "quitar el xfail.",
-)
 @override_settings(
     CANAL_NOTIFICACIONES="correo",
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
