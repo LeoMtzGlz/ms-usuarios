@@ -5,6 +5,7 @@ T-13/ST-122 — Crear las clases de permiso en comun/permisos.py
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from rest_framework import exceptions
 from rest_framework.permissions import BasePermission
 from rest_framework.settings import api_settings as drf_settings
 
@@ -46,6 +47,16 @@ class _RolRequerido(BasePermission):
 
 class EsAdministrador(_RolRequerido):
     roles_permitidos = (Rol.ADMINISTRADOR,)
+
+    def has_permission(self, request, view):
+        if not _autenticado(request) or rol_del_token(request) != Rol.ADMINISTRADOR:
+            return False
+        if _claim(request, "mfa") is not True:
+            raise exceptions.PermissionDenied(
+                "Completa la verificación en dos pasos para usar permisos de administrador.",
+                code="requiere_configurar_2fa",
+            )
+        return True
 
 
 class EsOperativo(_RolRequerido):

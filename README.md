@@ -116,6 +116,7 @@ en una rama o en el backlog. Una ruta pública puede usarse sin token y, por lo 
 | `GET` | `/api/docs/` | Disponible | Sí | Sí | Sí | Sí | Pública (`drf-spectacular`) |
 | `GET`, `POST` | `/admin/` y sus rutas internas | Disponible | No | No¹ | No¹ | No¹ | Autenticación de Django |
 | `POST` | `/api/v1/auth/login/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
+| `POST` | `/api/v1/auth/google/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `GET` | `/api/v1/auth/privacidad/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/privacidad/aceptar/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` + `ContrasenaDefinitiva` |
 | `POST` | `/api/v1/auth/2fa/activar/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` + `ContrasenaDefinitiva` |
@@ -125,12 +126,14 @@ en una rama o en el backlog. Una ruta pública puede usarse sin token y, por lo 
 | `POST` | `/api/v1/auth/reenviar-codigo/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/token/renovar/` | Disponible | Sí² | Sí | Sí | Sí | `AllowAny` + token de renovación válido |
 | `POST` | `/api/v1/auth/logout/` | Planeado (HU-08) | No | Sí | Sí | Sí | `IsAuthenticated` |
-| `POST` | `/api/v1/auth/logout-todo/` | Planeado (HU-09) | No | Sí | Sí | Sí | `IsAuthenticated` |
+| `POST` | `/api/v1/auth/logout-todo/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` |
 | `POST` | `/api/v1/auth/recuperar/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/restablecer/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/cambiar-password/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` (exenta de `ContrasenaDefinitiva`) |
-| `GET` | `/api/v1/auth/llave-publica/` | Planeado (ST-135) | Sí | Sí | Sí | Sí | `AllowAny` |
-| `GET`, `PATCH` | `/api/v1/auth/perfil/` | Planeado (ST-163) | No | Sí | Sí | Sí | Propietario autenticado |
+| `GET` | `/api/v1/auth/llave-publica/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
+| `GET`, `PATCH` | `/api/v1/auth/perfil/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado |
+| `POST` | `/api/v1/auth/perfil/contacto/solicitar/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado + contraseña actual |
+| `POST` | `/api/v1/auth/perfil/contacto/confirmar/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado + código del contacto nuevo |
 | `GET` | `/api/v1/auth/accesos/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado |
 | `POST` | `/api/v1/auth/eliminar-cuenta/` | Planeado (ST-174) | No | Sí | Sí | Sí³ | Propietario autenticado |
 | `GET`, `POST` | `/api/v1/usuarios/` | Disponible | No | No | No | Sí | `EsAdministrador` |
@@ -138,6 +141,7 @@ en una rama o en el backlog. Una ruta pública puede usarse sin token y, por lo 
 | `POST` | `/api/v1/usuarios/{id}/desactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `POST` | `/api/v1/usuarios/{id}/reactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `PATCH` | `/api/v1/usuarios/{id}/rol/` | Planeado (ST-131) | No | No | No | Sí | `EsAdministrador` |
+| `POST` | `/api/v1/usuarios/{id}/restablecer-password/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `GET` | `/api/v1/auditoria/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 
 ¹ El campo `rol` de `Usuario` no concede acceso al administrador de Django. `/admin/` exige una cuenta con
