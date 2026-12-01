@@ -29,11 +29,10 @@ class CanalFalso:
         self.enviados = []
         self.falla_con = falla_con
 
-    def enviar(self, destino, asunto, texto):
+    def enviar(self, destino, asunto, texto, html=None, codigo=None):
         if self.falla_con:
             raise self.falla_con
         self.enviados.append((destino, asunto, texto))
-
 
 def resolver_con(canal):
     """Sustituye a obtener_canal(canal) de T-07: devuelve siempre el canal falso."""

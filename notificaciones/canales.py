@@ -1,5 +1,4 @@
 import logging
-import re
 from abc import ABC, abstractmethod
 
 import httpx
@@ -12,14 +11,18 @@ class Canal(ABC):
     """Clase base para todos los canales de notificación."""
 
     @abstractmethod
-    def enviar(self, destino: str, asunto: str, texto: str, html: str | None = None) -> None:
+    def enviar(
+        self, destino: str, asunto: str, texto: str, html: str | None = None, codigo: str | None = None
+    ) -> None:
         """Envía el mensaje al destino indicado."""
         pass
 
 class CanalConsola(Canal):
     """Canal para desarrollo: imprime el mensaje en la consola."""
 
-    def enviar(self, destino: str, asunto: str, texto: str, html: str | None = None) -> None:
+    def enviar(
+        self, destino: str, asunto: str, texto: str, html: str | None = None, codigo: str | None = None
+    ) -> None:
         logger.info("--- MENSAJE A CONSOLA ---")
         logger.info("Para: %s", destino)
         logger.info("Asunto: %s", asunto)
@@ -30,7 +33,9 @@ class CanalConsola(Canal):
 class CanalCorreo(Canal):
     """Canal para enviar notificaciones por correo electrónico."""
 
-    def enviar(self, destino: str, asunto: str, texto: str, html: str | None = None) -> None:
+    def enviar(
+        self, destino: str, asunto: str, texto: str, html: str | None = None, codigo: str | None = None
+    ) -> None:
         mensaje = EmailMultiAlternatives(
             subject=asunto,
             body=texto,
@@ -43,7 +48,6 @@ class CanalCorreo(Canal):
             mensaje.attach_alternative(html, "text/html")
 
         mensaje.send(fail_silently=False)
-
         logger.info("Correo enviado correctamente a: %s", destino)
 
 # t-09/st-48: Canal de WhatsApp con la Cloud API de 【entity-Meta¦canonical_name=Meta】
@@ -63,47 +67,39 @@ class CanalWhatsApp(Canal):
             f"/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
         )
 
-    def _payload(self, destino: str, texto: str) -> dict:
-        # Si el texto es exactamente hello_world, manda la plantilla de prueba
-        # sin importar lo que diga WHATSAPP_TEMPLATE_NAME en settings.
-        if texto.strip() == "hello_world":
-            return {
-                "messaging_product": "whatsapp",
-                "to": destino.lstrip("+"),
-                "type": "template",
-                "template": {"name": "hello_world", "language": {"code": "en_US"}},
-            }
-
+    def _payload(self, destino: str, codigo: str | None) -> dict:
+        # t-09/st-48: la plantilla se decide por settings, no por el texto
+        # Para probar hello_world usa WHATSAPP_TEMPLATE_NAME=hello_world
         plantilla = settings.WHATSAPP_TEMPLATE_NAME
         payload = {
             "messaging_product": "whatsapp",
             "to": destino.lstrip("+"),
             "type": "template",
         }
-        if plantilla == "hello_world":  # plantilla de prueba de Meta, sin parámetros
+        if plantilla == "hello_world":
             payload["template"] = {"name": plantilla, "language": {"code": "en_US"}}
             return payload
 
-        coincidencia = re.search(r"\b\d{6}\b", texto)
-        if not coincidencia:
-            raise ValueError("No se encontró el código de 6 dígitos en el mensaje")
-        codigo = coincidencia.group()
+        if not codigo:
+            raise ValueError("Falta el código de verificación para WhatsApp")
         payload["template"] = {
             "name": plantilla,
             "language": {"code": settings.WHATSAPP_TEMPLATE_LANG},
             "components": [
-                {"type": "body", "parameters": [{"type": "text", "text": codigo}]},
+                {"type": "body", "parameters": [{"type": "text", "text": str(codigo)}]},
                 {"type": "button", "sub_type": "url", "index": "0",
-                 "parameters": [{"type": "text", "text": codigo}]},
+                 "parameters": [{"type": "text", "text": str(codigo)}]},
             ],
         }
         return payload
 
-    def enviar(self, destino: str, asunto: str, texto: str, html: str | None = None) -> str | None:
+    def enviar(
+        self, destino: str, asunto: str, texto: str, html: str | None = None, codigo: str | None = None
+    ) -> str | None:
         if not settings.WHATSAPP_ACCESS_TOKEN or not settings.WHATSAPP_PHONE_NUMBER_ID:
             raise ValueError("Faltan WHATSAPP_ACCESS_TOKEN o WHATSAPP_PHONE_NUMBER_ID")
 
-        payload = self._payload(destino, texto)
+        payload = self._payload(destino, codigo)
         headers = {"Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}"}
 
         if self._client is not None:

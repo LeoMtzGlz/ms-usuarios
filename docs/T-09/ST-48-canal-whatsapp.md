@@ -1,18 +1,39 @@
-# ST-48 - CanalWhatsApp
+# ST-48 - Canal de WhatsApp con la Cloud API de Meta
 
 ## Qué se hizo
-- `CanalWhatsApp` en `notificaciones/canales.py` con `httpx`
-- Usa Graph API `v25.0`
-- Si `texto == "hello_world"`, manda plantilla `hello_world` en `en_US`
-- Si no, manda plantilla `codigo_verificacion` con código de 6 dígitos
-- Si no hay token o Phone Number ID, lanza `ValueError`
-- Si Meta responde error, lanza `ErrorWhatsApp` sin mostrar el token
-- `settings.py` lee las 3 variables de WhatsApp con `default=""`
-- `requirements.txt` incluye `httpx==0.29.0`
+Se creó `CanalWhatsApp` en `notificaciones/canales.py` para enviar el código de verificación de 6 dígitos con una plantilla de Meta.
 
-## Prueba real
-- Se envió `hello_world` a número de prueba
-- Meta respondió `wamid...` y llegó mensaje "Welcome and congratulations!!"
+- Usa `httpx` con `https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages`
+- Usa `Authorization: Bearer WHATSAPP_ACCESS_TOKEN` (el token nunca se guarda en logs ni en errores)
+- El worker le pasa el código directo: `canal.enviar(destino, asunto, texto, codigo=codigo)`
+- El canal **ya no busca el código con regex en el texto**
 
-## Sin secretos
-- No se suben tokens, ni Phone Number ID, ni WABA ID
+## Configuración
+En `.env` (local, nunca se sube a GitHub):
+
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_BUSINESS_ACCOUNT_ID=
+WHATSAPP_API_VERSION=v25.0
+WHATSAPP_TEMPLATE_NAME=codigo_verificacion
+WHATSAPP_TEMPLATE_LANG=es_MX
+
+## Plantilla
+La plantilla se decide por `settings.WHATSAPP_TEMPLATE_NAME`, no por el texto.
+- Producción: `codigo_verificacion` (`es_MX`, tipo `Authentication`, botón `Copiar código`, vigencia 10 minutos)
+- Prueba: `WHATSAPP_TEMPLATE_NAME=hello_world` (`en_US`, sin código)
+
+Si falta el código, lanza `ValueError`. Si Meta responde error, lanza `ErrorWhatsApp` sin el token.
+
+## Respaldo por correo mientras Meta bloquea `codigo_verificacion`
+**Estado actual:** Meta no permite crear la plantilla `codigo_verificacion` en esta cuenta de WhatsApp Business. Por eso, hoy los envíos por WhatsApp con esa plantilla fallan.
+
+**Qué pasa cuando falla:**
+1. El worker intenta enviar por WhatsApp.
+2. Si falla, queda pendiente y se reintenta.
+3. Después de 3 intentos fallidos, el worker crea una copia por correo con la misma plantilla y contexto.
+4. La notificación original por WhatsApp se marca como fallida, sin dejar el código en el contexto ni en el error.
+
+## Pruebas
+- `ruff check .`: `All checks passed!`
+- `pytest notificaciones/tests/test_canal_por_notificacion.py notificaciones/tests/test_worker.py -q`: `18 passed`
