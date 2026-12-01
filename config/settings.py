@@ -34,6 +34,12 @@ PROXIES_CONFIABLES = env.list("PROXIES_CONFIABLES", default=[])
 # El backend lo usa como audiencia (aud) al verificar el ID token de Google. Vacío = login con Google desactivado.
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 
+# t-38/st-237 (HU-38): servicio externo al que se vincula el usuario operativo.
+# VINCULACION_URL vacía = no configurado (503). VINCULACION_TOKEN vacío = sin cabecera Authorization.
+VINCULACION_URL = env("VINCULACION_URL", default="")
+VINCULACION_TIMEOUT = env.float("VINCULACION_TIMEOUT", default=5)
+VINCULACION_TOKEN = env("VINCULACION_TOKEN", default="")
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -277,6 +283,11 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="")
+
+# t-11/st-57: envíos máximos por día en cada canal (cuota gratuita del proveedor).
+# Al llegar al de WhatsApp el mensaje sale por correo; al llegar al de correo espera al día siguiente.
+LIMITE_DIARIO_CORREO = env.int("LIMITE_DIARIO_CORREO", default=500)
+LIMITE_DIARIO_WHATSAPP = env.int("LIMITE_DIARIO_WHATSAPP", default=250)
 
 # hu-25/st-183: configuración de bloqueo por intentos fallidos
 AXES_FAILURE_LIMIT = 5
