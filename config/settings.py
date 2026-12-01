@@ -29,6 +29,17 @@ ISSUER_2FA = "svc-usuarios"
 # de uno de ellos se confía en X-Forwarded-For. Vacío = no hay proxy, se usa REMOTE_ADDR.
 PROXIES_CONFIABLES = env.list("PROXIES_CONFIABLES", default=[])
 
+
+# t-33/st-218 (HU-33): ID de cliente OAuth "Aplicación web" de Google Cloud Console.
+# El backend lo usa como audiencia (aud) al verificar el ID token de Google. Vacío = login con Google desactivado.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+
+# t-38/st-237 (HU-38): servicio externo al que se vincula el usuario operativo.
+# VINCULACION_URL vacía = no configurado (503). VINCULACION_TOKEN vacío = sin cabecera Authorization.
+VINCULACION_URL = env("VINCULACION_URL", default="")
+VINCULACION_TIMEOUT = env.float("VINCULACION_TIMEOUT", default=5)
+VINCULACION_TOKEN = env("VINCULACION_TOKEN", default="")
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -145,6 +156,20 @@ AUTH_USER_MODEL = "usuarios.Usuario"
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "comun.errores.manejador_errores",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # t-24/st-179: Limitación de solicitudes por endpoint
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.ScopedRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "registro": "5/hour",
+        "recuperar": "3/hour",
+        "reenviar": "3/hour",
+        "cambio_contacto": "3/hour",
+        "cuenta": "3/hour",
+    },
+    # t-24/st-179: Evitar que X-Forwarded-For permita evadir el límite por IP
+    "NUM_PROXIES": 0,
     # t-04/st-21: JWT primero, para que una petición sin token responda 401 (no 403)
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -202,7 +227,46 @@ PASSWORD_HASHERS = [
 SPECTACULAR_SETTINGS = {
     "TITLE": "Servicios de usuario API",
     "DESCRIPTION": "Documentación de la API del microservicio de usuario.",
-    "VERSION": "1.0.0"
+    "VERSION": "1.0.0",
+    # t-38/st-238: publicar también el contrato de comunicación saliente.
+    "APPEND_COMPONENTS": {
+        "schemas": {
+            "EntidadVinculable": {
+                "type": "object",
+                "description": "Entidad externa que se solicita vincular.",
+                "properties": {
+                    "tipo": {
+                        "type": "string",
+                        "description": "Tipo genérico de entidad externa.",
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "UUID de la entidad en el servicio externo.",
+                    },
+                },
+                "required": ["tipo", "id"],
+            },
+            "SolicitudVinculacionExterna": {
+                "type": "object",
+                "description": (
+                    "Payload que ms-usuarios envía al servicio externo "
+                    "para vincular una cuenta."
+                ),
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "UUID del usuario creado en ms-usuarios.",
+                    },
+                    "entidad": {
+                        "$ref": "#/components/schemas/EntidadVinculable",
+                    },
+                },
+                "required": ["user_id", "entidad"],
+            },
+        },
+    },
 }
 
 # --- t-05/st-80: Backend de autenticación por correo o teléfono ------------------
@@ -258,6 +322,11 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="")
+
+# t-11/st-57: envíos máximos por día en cada canal (cuota gratuita del proveedor).
+# Al llegar al de WhatsApp el mensaje sale por correo; al llegar al de correo espera al día siguiente.
+LIMITE_DIARIO_CORREO = env.int("LIMITE_DIARIO_CORREO", default=500)
+LIMITE_DIARIO_WHATSAPP = env.int("LIMITE_DIARIO_WHATSAPP", default=250)
 
 # hu-25/st-183: configuración de bloqueo por intentos fallidos
 AXES_FAILURE_LIMIT = 5
