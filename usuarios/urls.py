@@ -8,6 +8,7 @@ from usuarios.views import (
     CustomTokenObtainPairView,
     CustomTokenRefreshView,  # t-07/st-90
     LlavePublicaView,
+    LogoutView,  # t-08/st-94
     PrivacidadInfoView,
     LogoutTodoView,  # HU-09 / ST-98
     RegistroView,
@@ -19,6 +20,7 @@ from usuarios.views_eliminacion import EliminarCuentaView  # t-23/st-174
 from usuarios.views_2fa_desactivar import Desactivar2FAView  # t-32/st-215
 from usuarios.views_2fa_verificar import VerificarDosFactoresView  # t-31/st-211
 from usuarios.views_accesos import HistorialAccesosView  # t-22/st-168
+from usuarios.views_google import LoginGoogleView  # t-33/st-219
 from usuarios.views_perfil import PerfilView  # t-21/st-163
 from usuarios.views_recuperacion import SolicitarRecuperacionView  # t-10/st-107
 
@@ -30,6 +32,8 @@ urlpatterns = [
     path("login/", CustomTokenObtainPairView.as_view(), name="login"),
     path("token/renovar/", CustomTokenRefreshView.as_view(), name="token_renovar"),
     path("llave-publica/", LlavePublicaView.as_view(), name="llave-publica"),  # t-14/st-135
+    # t-33/st-219
+    path("google/", LoginGoogleView.as_view(), name="login-google"),
     # t-30/st-206
     path("2fa/activar/", Activar2FAView.as_view(), name="2fa-activar"),
     path("2fa/confirmar/", Confirmar2FAView.as_view(), name="2fa-confirmar"),
@@ -56,4 +60,6 @@ urlpatterns = [
     path("recuperar/", SolicitarRecuperacionView.as_view(), name="recuperar"),
     # t-10/st-108
     path("restablecer/", RestablecerPasswordView.as_view(), name="restablecer-password"),
+    # t-08/st-94: Cerrar sesión e invalidar el refresh token.
+    path("logout/", LogoutView.as_view(), name="logout"),
 ]
