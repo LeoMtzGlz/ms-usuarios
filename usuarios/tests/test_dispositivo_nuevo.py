@@ -153,3 +153,51 @@ def test_mismo_navegador_distinto_so_notifica(mock_notificar, api_client, llaves
     
     assert response.status_code == 200
     mock_notificar.assert_called_once()  # Dispositivo nuevo (distinto SO)
+
+# ==========================================
+# Pruebas sugeridas por el profe (t-28/st-198)
+# ==========================================
+@pytest.mark.django_db
+@patch('usuarios.tokens.notificar')
+def test_primer_login_sin_historial_no_notifica(mock_notificar, api_client, llaves):
+    """Prueba sugerida por el profe: Primer login no debe enviar correo."""
+    user = Usuario.objects.create_user(
+        email="primerlogin@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    url = reverse('auth:login')
+    response = api_client.post(
+        url, {'email': user.email, 'password': 'Password123!'},
+        HTTP_USER_AGENT=UA_FIREFOX_MAC
+    )
+    
+    assert response.status_code == 200
+    mock_notificar.assert_not_called()
+
+
+# t-28/st-198: Verifica que se use la plantilla correcta.
+
+@pytest.mark.django_db
+@patch('usuarios.tokens.notificar')
+def test_plantilla_notificacion_es_correcta(mock_notificar, api_client, llaves):
+    """Prueba sugerida por el profe: Verifica que se use la plantilla 'dispositivo_nuevo'."""
+    user = Usuario.objects.create_user(
+        email="plantilla@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    # Creamos un registro previo para que el login no sea el primero
+    RegistroAcceso.objects.create(
+        usuario=user, dispositivo=DISPOSITIVO_FIREFOX_MAC, exitoso=True
+    )
+    
+    url = reverse('auth:login')
+    response = api_client.post(
+        url, {'email': user.email, 'password': 'Password123!'},
+        HTTP_USER_AGENT=UA_CHROME_WINDOWS
+    )
+    
+    assert response.status_code == 200
+    mock_notificar.assert_called_once()
+    assert mock_notificar.call_args.kwargs['plantilla'] == 'dispositivo_nuevo'
