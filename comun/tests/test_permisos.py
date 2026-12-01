@@ -35,6 +35,8 @@ def _token(usuario, rol=DEL_USUARIO):
         token["rol"] = usuario.rol
     elif rol is not None:
         token["rol"] = rol
+    if token.get("rol") == Rol.ADMINISTRADOR:
+        token["mfa"] = True
     return token
 
 

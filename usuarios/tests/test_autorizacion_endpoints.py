@@ -107,6 +107,8 @@ def _ruta_para_peticion(ruta):
 def _autenticar(api_client, usuario, **claims):
     acceso = RefreshToken.for_user(usuario).access_token
     acceso["rol"] = usuario.rol
+    if usuario.rol == Rol.ADMINISTRADOR:
+        acceso["mfa"] = True
     for nombre, valor in claims.items():
         acceso[nombre] = valor
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {acceso}")

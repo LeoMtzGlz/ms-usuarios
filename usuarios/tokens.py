@@ -275,6 +275,8 @@ class LogoutSerializer(serializers.Serializer):
 # para que ambos inicios de sesión entreguen los mismos tokens.
 def emitir_jwt(usuario, recordarme=False):
     refresh = CustomTokenObtainPairSerializer.get_token(usuario)
+    # t-32/st-214: solo este flujo se ejecuta después de validar el segundo factor.
+    refresh['mfa'] = True
     refresh.set_exp(
         lifetime=DURACION_REFRESH_CON_RECORDARME if recordarme else DURACION_REFRESH_SIN_RECORDARME
     )
