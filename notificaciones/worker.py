@@ -261,6 +261,10 @@ def procesar(notificacion: Notificacion, obtener_canal) -> str:
         with transaction.atomic():
             asunto, texto, html = armar_mensaje(notificacion)
             canal = obtener_canal(notificacion.canal)
+            destino = destino_de(notificacion)
+            contexto = notificacion.contexto or {}
+            codigo = contexto.get("codigo")
+            canal.enviar(destino, asunto, texto, html=html, codigo=codigo)
             marcar_enviada(notificacion)
     except Exception as exc:  # cualquier fallo de una notificación no debe tumbar al worker
         logger.warning(
