@@ -1,4 +1,10 @@
+Estado: En revisión
+Responsable: Diego Lomeli
+
 # ST-48 - Canal de WhatsApp con la Cloud API de Meta
+
+## Qué se hizo
+
 
 ## Qué se hizo
 Se creó `CanalWhatsApp` en `notificaciones/canales.py` para enviar el código de verificación de 6 dígitos con una plantilla de Meta.
