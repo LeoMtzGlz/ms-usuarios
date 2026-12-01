@@ -1,7 +1,7 @@
 import pytest
 import respx
 import httpx
-from django.urls import reverse
+#from django.urls import reverse
 from django.conf import settings
 from usuarios.models import Usuario, Estado
 from usuarios.vinculacion import vincular_entidad
