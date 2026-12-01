@@ -101,6 +101,7 @@ class TestRefreshNoRenueva:
         assert r.status_code == 401
         assert r.data["codigo"] == "token_invalido"
         assert "access" not in r.data
+        assert "refresh" not in r.data
 
     def test_el_refresh_anterior_sigue_rechazado_despues_de_reactivar(self, api_client, api_admin, usuario):
         """Desactivar cierra las sesiones para siempre: reactivar no revive los tokens viejos."""
@@ -112,6 +113,8 @@ class TestRefreshNoRenueva:
 
         assert r.status_code == 401
         assert r.data["codigo"] == "token_invalido"
+        assert "access" not in r.data
+        assert "refresh" not in r.data
 
 
 @pytest.mark.django_db
