@@ -30,7 +30,6 @@ class CanalCaptura:
             raise self.error
         self.destinos.append(destino)
 
-
 def solicitar(usuario, tipo, valor, password=PASSWORD_PRUEBA):
     return api_de(usuario).post(
         SOLICITAR,

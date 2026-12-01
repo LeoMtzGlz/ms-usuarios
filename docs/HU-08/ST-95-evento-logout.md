@@ -2,9 +2,9 @@
 
 ## ST-95. Registrar el evento de cierre de sesión
 
-**Estado:** En revisión
+**Estado:** Terminada (PR #157)
 
-**Responsable:** <Tu nombre completo> (l22420429)
+**Responsable:** David Melgoza (l22420429 · D3vo1)
 
 ### 1. Descripción
 
@@ -36,4 +36,4 @@ Cada cierre de sesión exitoso queda en la bitácora de auditoría. `LogoutView`
 
 | Criterio | Cobertura |
 |---|---|
-| El cierre queda en la bitácora | `LogoutView.post` → `registrar_evento("logout")`. Las pruebas van en ST-96. |
+| El cierre queda en la bitácora | `LogoutView.post` → `registrar_evento("logout")`. Pruebas en ST-96 (`usuarios/tests/test_logout_flujo.py`). |
