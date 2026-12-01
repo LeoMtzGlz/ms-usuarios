@@ -25,7 +25,7 @@ class CanalCaptura:
         self.destinos = []
         self.error = error
 
-    def enviar(self, destino, asunto, texto):
+    def enviar(self, destino, asunto, texto, html=None, codigo=None):
         if self.error:
             raise self.error
         self.destinos.append(destino)
