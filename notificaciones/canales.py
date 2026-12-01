@@ -117,6 +117,9 @@ class CanalWhatsApp(Canal):
                 f"Meta {respuesta.status_code} (código {error.get('code')}): {error.get('message')}"
             )
 
-        self.ultimo_id = respuesta.json()["messages"][0]["id"]
+        try:
+            self.ultimo_id = respuesta.json()["messages"][0]["id"]
+        except (KeyError, IndexError, TypeError):
+            raise ErrorWhatsApp("Meta respondio 200 sin messages")
         logger.info("WhatsApp enviado a %s (id de Meta: %s)", destino, self.ultimo_id)
         return self.ultimo_id
