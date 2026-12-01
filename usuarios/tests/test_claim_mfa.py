@@ -16,6 +16,8 @@ LOGIN = "/api/v1/auth/login/"
 VERIFICAR = "/api/v1/auth/2fa/verificar/"
 RENOVAR = "/api/v1/auth/token/renovar/"
 USUARIOS = "/api/v1/usuarios/"
+CAMBIAR_PASSWORD = "/api/v1/auth/cambiar-password/"
+NUEVA_PASSWORD = "ClaveDistinta#2026Z"
 
 
 @pytest.fixture(autouse=True)
@@ -111,3 +113,26 @@ def test_renovacion_conserva_el_claim_mfa(api_client, llaves):
 
     assert respuesta.status_code == 200
     assert AccessToken(respuesta.data["access"])["mfa"] is True
+
+
+def test_cambiar_password_conserva_mfa_y_el_acceso_administrativo(api_client, llaves):
+    admin = UsuarioFactory(rol=Rol.ADMINISTRADOR)
+    acceso = _completar_2fa(api_client, admin).data["access"]
+    _usar_access(api_client, acceso)
+
+    cambio = api_client.post(
+        CAMBIAR_PASSWORD,
+        {
+            "password_actual": PASSWORD_PRUEBA,
+            "password_nueva": NUEVA_PASSWORD,
+            "password_confirmacion": NUEVA_PASSWORD,
+        },
+        format="json",
+    )
+
+    assert cambio.status_code == 200
+    assert AccessToken(cambio.data["access"])["mfa"] is True
+    assert RefreshToken(cambio.data["refresh"])["mfa"] is True
+
+    _usar_access(api_client, cambio.data["access"])
+    assert api_client.get(USUARIOS).status_code == 200

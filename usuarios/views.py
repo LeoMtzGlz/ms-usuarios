@@ -309,6 +309,7 @@ class CambiarPasswordView(APIView):
         summary="Cambiar la contraseña del usuario autenticado",
     )
     def post(self, request):
+        tenia_mfa = bool(request.auth and request.auth.get("mfa") is True)
         serializer = CambiarPasswordSerializer(
             data=request.data,
             context={"request": request},
@@ -319,6 +320,10 @@ class CambiarPasswordView(APIView):
         # ST-113: tokens nuevos con claims actualizados
         # (token_version y debe_cambiar_password)
         refresh = CustomTokenObtainPairSerializer.get_token(usuario)
+        # ST-214: cambiar la contraseña no invalida el segundo factor que ya se
+        # completó en esta sesión. Los tokens nuevos conservan ese nivel de acceso.
+        if tenia_mfa:
+            refresh["mfa"] = True
 
         return Response(
             {
