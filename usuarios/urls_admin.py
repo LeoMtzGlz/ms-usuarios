@@ -1,6 +1,7 @@
 """Rutas de administración de usuarios: se montan en /api/v1/usuarios/ (config/urls.py)."""
 from django.urls import path
 
+from usuarios.views_desbloqueo import DesbloquearUsuarioView  # t-20/st-159
 from usuarios.views_admin import (
     CambiarRolView,  # t-14/st-131
     DesactivarUsuarioView,  # t-18/st-153
@@ -23,4 +24,5 @@ urlpatterns = [
         RestablecerPasswordUsuarioView.as_view(),
         name="usuario-restablecer-password",
     ),  # t-19/st-156
+    path("<uuid:pk>/desbloquear/", DesbloquearUsuarioView.as_view(), name="usuario-desbloquear"),  # t-20/st-159
 ]
