@@ -1,22 +1,20 @@
 import pytest
 import respx
 import httpx
-#from django.urls import reverse
-from django.conf import settings
+from django.test import override_settings
 from usuarios.models import Usuario, Estado
 from usuarios.vinculacion import vincular_entidad
-from comun.errores import EntidadNoEncontrada, EntidadYaVinculada
+from comun.errores import EntidadNoEncontrada, EntidadYaVinculada, ServicioExternoNoDisponible
+from rest_framework.exceptions import ValidationError
 
-# t-38/st-239: Pruebas con el servicio externo simulado usando respx.
+# t-38/st-239: Pruebas con el servicio externo simulado (respx)
 # Se simulan las respuestas del servicio externo para probar la vinculación.
 
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular", VINCULACION_TOKEN="test-token")
 @pytest.mark.django_db
 @respx.mock
 def test_vinculacion_exitosa():
     """Prueba 1: El servicio externo responde 200 OK y la vinculación es exitosa."""
-    settings.VINCULACION_URL = "https://servicio-externo.test/vincular"
-    
-    # Simulamos que el servicio externo responde 200 OK
     route = respx.post("https://servicio-externo.test/vincular").mock(
         return_value=httpx.Response(200, json={"mensaje": "Vinculado correctamente"})
     )
@@ -25,21 +23,30 @@ def test_vinculacion_exitosa():
         email="vinculacion_exitosa@example.com", password="Password123!",
         first_name="Test", last_name="User", estado=Estado.ACTIVO
     )
+    entidad_id = "123e4567-e89b-12d3-a456-426614174000"
+    tipo_entidad = "conductor"
     
-    # Llamamos a la función de vinculación
-    vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="123e4567-e89b-12d3-a456-426614174000")
+    vincular_entidad(usuario, tipo_entidad=tipo_entidad, entidad_id=entidad_id)
     
-    # Verificamos que se haya llamado al servicio externo
+    # t-38/st-239: Verificamos que se envió la petición correcta
     assert route.called
-    assert route.calls.last.request.url == "https://servicio-externo.test/vincular"
+    assert route.call_count == 1
+    request = route.calls.last.request
+    assert request.method == "POST"
+    assert str(request.url) == "https://servicio-externo.test/vincular"
+    assert request.headers["Authorization"] == "Bearer test-token"
+    
+    body = request.json() if hasattr(request, "json") else eval(request.content.decode())
+    assert body["user_id"] == str(usuario.id)
+    assert body["entidad"]["tipo"] == tipo_entidad
+    assert body["entidad"]["id"] == entidad_id
 
 
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular")
 @pytest.mark.django_db
 @respx.mock
 def test_vinculacion_ficha_inexistente():
     """Prueba 2: El servicio externo responde 404 y se lanza EntidadNoEncontrada."""
-    settings.VINCULACION_URL = "https://servicio-externo.test/vincular"
-    
     route = respx.post("https://servicio-externo.test/vincular").mock(
         return_value=httpx.Response(404, json={"error": "Ficha no encontrada"})
     )
@@ -53,14 +60,14 @@ def test_vinculacion_ficha_inexistente():
         vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
     
     assert route.called
+    assert route.call_count == 1
 
 
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular")
 @pytest.mark.django_db
 @respx.mock
 def test_vinculacion_ficha_ya_vinculada():
     """Prueba 3: El servicio externo responde 409 y se lanza EntidadYaVinculada."""
-    settings.VINCULACION_URL = "https://servicio-externo.test/vincular"
-    
     route = respx.post("https://servicio-externo.test/vincular").mock(
         return_value=httpx.Response(409, json={"error": "Ficha ya vinculada"})
     )
@@ -74,3 +81,89 @@ def test_vinculacion_ficha_ya_vinculada():
         vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="123e4567-e89b-12d3-a456-426614174111")
     
     assert route.called
+    assert route.call_count == 1
+
+
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular")
+@pytest.mark.django_db
+@respx.mock
+def test_vinculacion_error_de_conexion():
+    """Prueba 4: Error de conexión lanza ServicioExternoNoDisponible."""
+    route = respx.post("https://servicio-externo.test/vincular").mock(
+        side_effect=httpx.ConnectError("Connection failed")
+    )
+    
+    usuario = Usuario.objects.create_user(
+        email="error_conexion@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    with pytest.raises(ServicioExternoNoDisponible):
+        vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
+
+
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular")
+@pytest.mark.django_db
+@respx.mock
+def test_vinculacion_timeout():
+    """Prueba 5: Timeout lanza ServicioExternoNoDisponible."""
+    route = respx.post("https://servicio-externo.test/vincular").mock(
+        side_effect=httpx.TimeoutException("Timeout")
+    )
+    
+    usuario = Usuario.objects.create_user(
+        email="timeout@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    with pytest.raises(ServicioExternoNoDisponible):
+        vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
+
+
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular")
+@pytest.mark.django_db
+@respx.mock
+def test_vinculacion_error_500():
+    """Prueba 6: Error HTTP 500 lanza ServicioExternoNoDisponible."""
+    route = respx.post("https://servicio-externo.test/vincular").mock(
+        return_value=httpx.Response(500, json={"error": "Internal Server Error"})
+    )
+    
+    usuario = Usuario.objects.create_user(
+        email="error_500@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    with pytest.raises(ServicioExternoNoDisponible):
+        vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
+
+
+@override_settings(VINCULACION_URL="")
+@pytest.mark.django_db
+def test_vinculacion_url_no_configurada():
+    """Prueba 7: URL no configurada lanza ServicioExternoNoDisponible."""
+    usuario = Usuario.objects.create_user(
+        email="url_vacia@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    with pytest.raises(ServicioExternoNoDisponible):
+        vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
+
+
+@override_settings(VINCULACION_URL="https://servicio-externo.test/vincular")
+@pytest.mark.django_db
+@respx.mock
+def test_vinculacion_error_400():
+    """Prueba 8: Error HTTP 400 lanza ValidationError."""
+    route = respx.post("https://servicio-externo.test/vincular").mock(
+        return_value=httpx.Response(400, json={"error": "Datos inválidos"})
+    )
+    
+    usuario = Usuario.objects.create_user(
+        email="error_400@example.com", password="Password123!",
+        first_name="Test", last_name="User", estado=Estado.ACTIVO
+    )
+    
+    with pytest.raises(ValidationError):
+        vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
