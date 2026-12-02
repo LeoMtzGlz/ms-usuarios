@@ -28,7 +28,6 @@ def test_vinculacion_exitosa():
     
     vincular_entidad(usuario, tipo_entidad=tipo_entidad, entidad_id=entidad_id)
     
-    # t-38/st-239: Verificamos que se envió la petición correcta
     assert route.called
     assert route.call_count == 1
     request = route.calls.last.request
@@ -89,7 +88,7 @@ def test_vinculacion_ficha_ya_vinculada():
 @respx.mock
 def test_vinculacion_error_de_conexion():
     """Prueba 4: Error de conexión lanza ServicioExternoNoDisponible."""
-    route = respx.post("https://servicio-externo.test/vincular").mock(
+    respx.post("https://servicio-externo.test/vincular").mock(
         side_effect=httpx.ConnectError("Connection failed")
     )
     
@@ -107,7 +106,7 @@ def test_vinculacion_error_de_conexion():
 @respx.mock
 def test_vinculacion_timeout():
     """Prueba 5: Timeout lanza ServicioExternoNoDisponible."""
-    route = respx.post("https://servicio-externo.test/vincular").mock(
+    respx.post("https://servicio-externo.test/vincular").mock(
         side_effect=httpx.TimeoutException("Timeout")
     )
     
@@ -125,7 +124,7 @@ def test_vinculacion_timeout():
 @respx.mock
 def test_vinculacion_error_500():
     """Prueba 6: Error HTTP 500 lanza ServicioExternoNoDisponible."""
-    route = respx.post("https://servicio-externo.test/vincular").mock(
+    respx.post("https://servicio-externo.test/vincular").mock(
         return_value=httpx.Response(500, json={"error": "Internal Server Error"})
     )
     
@@ -156,7 +155,7 @@ def test_vinculacion_url_no_configurada():
 @respx.mock
 def test_vinculacion_error_400():
     """Prueba 8: Error HTTP 400 lanza ValidationError."""
-    route = respx.post("https://servicio-externo.test/vincular").mock(
+    respx.post("https://servicio-externo.test/vincular").mock(
         return_value=httpx.Response(400, json={"error": "Datos inválidos"})
     )
     
