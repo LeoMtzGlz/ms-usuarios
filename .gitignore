@@ -12,3 +12,6 @@ llaves/*
 
 # hu-27/st-193: evitar subir archivos de registro
 logs/
+
+# Planes y diseños locales de trabajo
+docs/superpowers/
