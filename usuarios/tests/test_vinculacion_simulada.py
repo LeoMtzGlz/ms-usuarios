@@ -1,3 +1,4 @@
+import json
 import pytest
 import respx
 import httpx
@@ -9,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 # t-38/st-239: Pruebas con el servicio externo simulado (respx)
 # Se simulan las respuestas del servicio externo para probar la vinculación.
+
 
 @override_settings(VINCULACION_URL="https://servicio-externo.test/vincular", VINCULACION_TOKEN="test-token")
 @pytest.mark.django_db
@@ -35,7 +37,8 @@ def test_vinculacion_exitosa():
     assert str(request.url) == "https://servicio-externo.test/vincular"
     assert request.headers["Authorization"] == "Bearer test-token"
     
-    body = request.json() if hasattr(request, "json") else eval(request.content.decode())
+    # t-38/st-239: Corrección de Sergio - Usar json.loads en lugar de eval
+    body = json.loads(request.content.decode("utf-8"))
     assert body["user_id"] == str(usuario.id)
     assert body["entidad"]["tipo"] == tipo_entidad
     assert body["entidad"]["id"] == entidad_id
@@ -154,7 +157,7 @@ def test_vinculacion_url_no_configurada():
 @pytest.mark.django_db
 @respx.mock
 def test_vinculacion_error_400():
-    """Prueba 8: Error HTTP 400 lanza ValidationError."""
+    """Prueba 8: Error HTTP 400 lanza ValidationError con el mensaje esperado."""
     respx.post("https://servicio-externo.test/vincular").mock(
         return_value=httpx.Response(400, json={"error": "Datos inválidos"})
     )
@@ -164,5 +167,9 @@ def test_vinculacion_error_400():
         first_name="Test", last_name="User", estado=Estado.ACTIVO
     )
     
-    with pytest.raises(ValidationError):
+    # t-38/st-239: Corrección de Sergio - Validar el contenido del error 400
+    with pytest.raises(ValidationError) as exc_info:
         vincular_entidad(usuario, tipo_entidad="conductor", entidad_id="00000000-0000-0000-0000-000000000000")
+    
+    assert "vinculacion" in exc_info.value.detail
+    assert "El servicio externo rechazó los datos de la entidad." in exc_info.value.detail["vinculacion"]
