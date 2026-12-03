@@ -101,3 +101,15 @@ def test_extremo_a_extremo_con_httpx_simulado(cliente_admin):  # noqa: F811
         "user_id": str(usuario.id),
         "entidad": {"tipo": "chofer", "id": ENTIDAD_ID},
     }
+
+
+def test_si_algo_local_falla_tras_vincular_no_queda_usuario_ni_notificacion(cliente_admin):  # noqa: F811
+    # Vinculación huérfana (ST-237, limitaciones): el externo ya vinculó, pero el alta local se revierte
+    with patch(VINCULAR) as vincular, patch(
+        "usuarios.views_admin.notificar", side_effect=RuntimeError("fallo local")
+    ):
+        respuesta = _alta(cliente_admin, vinculacion=VINCULACION)
+    assert respuesta.status_code == 500
+    vincular.assert_called_once()
+    assert not Usuario.objects.filter(email=datos_validos()["correo"]).exists()
+    assert not Notificacion.objects.exists()
