@@ -1,28 +1,22 @@
 # svc-usuarios
 
-Microservicio de usuarios del proyecto del grupo, hecho con **Django REST Framework** y **PostgreSQL**. Cuando esté completo se encargará del registro, la activación por código, el inicio de sesión con JWT, la recuperación de contraseña, los roles, la administración de cuentas y los avisos por correo y WhatsApp. Los demás microservicios (catálogo, pedidos...) confiarán en él para saber quién es cada persona.
+Microservicio de usuarios del proyecto del grupo, hecho con **Django REST Framework** y **PostgreSQL**. Se encarga del registro, la activación por código, el inicio de sesión con JWT, la recuperación de contraseña, los roles, la administración de cuentas y los avisos por correo y WhatsApp. Los demás microservicios (catálogo, pedidos...) confiarán en él para saber quién es cada persona.
 
-El trabajo se organiza con Scrum: cada tarea e historia del backlog de Jira entra en su propio commit, con su clave al inicio del mensaje (`T-02: ...`).
+El trabajo se organiza con Scrum: cada tarea e historia del backlog de Jira entra en su propio commit, con su clave al inicio del mensaje (`t-07/st-89: ...`).
 
 ---
 
 ## Estado del proyecto
 
-Ya está lista la **base técnica**: el proyecto, las pruebas automáticas, el modelo de usuario y el formato de errores. Todavía no hay endpoints de registro ni de sesión; esos llegan con las historias de usuario.
+La API ya cubre:
 
-| Orden | Tarea | Qué aporta | Estado |
-| --- | --- | --- | --- |
-| 1 | **T-01** · Crear el proyecto DRF con PostgreSQL y Docker Compose | Proyecto `config/`, apps `comun`, `usuarios` y `notificaciones`; endpoint de salud; contenedores | Terminada |
-| 2 | **T-06** · Configurar pruebas automáticas e integración continua | pytest, factory_boy, ruff y GitHub Actions | Terminada |
-| 3 | **T-02** · Crear el modelo de usuario en PostgreSQL | Modelo `Usuario` con correo como identificador, teléfono E.164, rol y estado | Terminada |
-| 4 | **T-03** · Definir el formato estándar de errores y el registro de eventos | Respuestas de error `{codigo, mensaje, campos}` y `registrar_evento()` | Terminada |
-| 5 | **T-04** · Generar las llaves RS256 y configurar SimpleJWT | Tokens de sesión | Siguiente |
+- **Cuentas:** registro con aceptación del aviso de privacidad, activación y reenvío de código, perfil, cambio de correo o teléfono y eliminación (anonimización) de la cuenta.
+- **Sesiones:** login con correo o teléfono y con Google, "recordarme", renovación, cierre de sesión (uno o todos los dispositivos), llave pública para otros servicios e historial de accesos.
+- **Seguridad:** verificación en dos pasos (obligatoria para usar permisos de administrador), recuperación y cambio de contraseña, bloqueo por intentos fallidos y límites de solicitudes.
+- **Administración:** alta y listado de usuarios, edición, desactivar y reactivar, cambio de rol, restablecer contraseña, desbloqueo, zonas, vinculación con un servicio externo y consulta de la bitácora.
+- **Notificaciones:** bandeja de salida con worker, reintentos, límite diario por canal y correo. **Todavía no hay canal de WhatsApp.**
 
-> T-06 va antes que T-02 porque las pruebas del modelo usan pytest y factory_boy.
-
-Durante la verificación inicial de la ST-31 se ejecutaron **137 pruebas** exitosas, tanto localmente como mediante Docker. Después de actualizar la rama con `development`, se verificaron **189 pruebas exitosas** en el entorno local.
-
-Para consultar los procedimientos de ejecución, configuración y solución de problemas, revisa la [guía de ejecución de pruebas](docs/T-06/ST-31-documentar-pruebas.md).
+El detalle de cada ruta está en la [matriz endpoint × rol](#matriz-endpoint--rol-hu-13--st-127) y en Swagger (<http://localhost:8000/api/docs/>); el de cada subtarea, en [`docs/`](docs/).
 
 ---
 
@@ -36,10 +30,14 @@ Para consultar los procedimientos de ejecución, configuración y solución de p
 
 ```bash
 git clone <url-del-repositorio>
-cd svc-usuarios
-cp .env.example .env           # ajusta SECRET_KEY; .env nunca se sube
-docker compose up --build      # levanta PostgreSQL 16 y la API en http://localhost:8000
+cd ms-usuarios
+cp .env.example .env           # ajusta SECRET_KEY y CLAVE_CIFRADO_2FA; .env nunca se sube
+openssl genrsa -out llaves/privada.pem 2048                       # llaves de los JWT
+openssl rsa -in llaves/privada.pem -pubout -out llaves/publica.pem
+docker compose up --build      # levanta PostgreSQL 16, el worker y la API en http://localhost:8000
 ```
+
+Más sobre las llaves (permisos, alternativa sin OpenSSL, errores): [`docs/llaves_rs256_sjwt.md`](docs/llaves_rs256_sjwt.md).
 
 En otra terminal, comprueba que todo responde:
 
@@ -48,10 +46,10 @@ curl http://localhost:8000/api/v1/salud/
 # {"estado":"ok","bd":"ok"}
 ```
 
-Crea un superusuario para entrar al admin de Django en <http://localhost:8000/admin/>. Pide **correo** y contraseña, no un nombre de usuario:
+Crea un administrador. Se identifica con su **correo** y sirve también para el admin de Django en <http://localhost:8000/admin/>. Para usar los endpoints de administrador debe además activar la verificación en dos pasos:
 
 ```bash
-docker compose exec api python manage.py createsuperuser
+docker compose exec api python manage.py crear_admin admin@ejemplo.com
 ```
 
 > **¿Ya tenías la base de T-01?** El modelo de usuario propio exige una base vacía. Si al arrancar aparece `InconsistentMigrationHistory`, borra la base y vuelve a levantar: `docker compose down -v && docker compose up --build`.
@@ -65,36 +63,40 @@ Se leen del archivo `.env` (copia de `.env.example`).
 | `DEBUG` | `True` | `True` en tu máquina; `False` en pruebas, demo y producción |
 | `SECRET_KEY` | una cadena larga y aleatoria | Firma interna de Django. Si falta, Django no arranca, a propósito |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Nombres de host que la API acepta |
-| `DATABASE_URL` | `postgres://svc:svc@db:5432/svc_usuarios` | Conexión a PostgreSQL. Dentro de Docker el host es `db`, no `localhost` |
+| `DATABASE_URL` | `postgres://ms_user:ms_password@db:5432/ms_usuarios` | Conexión a PostgreSQL. Dentro de Docker el host es `db`, no `localhost` |
 | `LOG_LEVEL` | `INFO` | Opcional. Nivel de los logs `svc.*` |
+| `CLAVE_CIFRADO_2FA` | clave Fernet | Cifra los secretos de 2FA; cómo generarla está en `.env.example` |
+| `JWT_LLAVE_PRIVADA`, `JWT_LLAVE_PUBLICA` | `llaves/privada.pem` | Ruta o contenido PEM de las llaves RS256 |
+| `CANAL_NOTIFICACIONES` | `consola` | Con `consola` no se envía nada: los mensajes salen en el log del worker |
+| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | ver `.env.example` | Servidor SMTP para el canal de correo |
+| `LIMITE_DIARIO_CORREO`, `LIMITE_DIARIO_WHATSAPP` | `500`, `250` | Tope de envíos por día |
+| `GOOGLE_CLIENT_ID` | `...apps.googleusercontent.com` | Login con Google; vacío = desactivado |
+| `VINCULACION_URL`, `VINCULACION_TOKEN`, `VINCULACION_TIMEOUT` | ver `.env.example` | Servicio externo de vinculación; URL vacía = no configurado |
+| `VERSION_AVISO_PRIVACIDAD`, `URL_AVISO_PRIVACIDAD` | `2026-10` | Aviso de privacidad vigente |
+| `PROXIES_CONFIABLES` | vacío | IPs de proxies propios en los que se confía `X-Forwarded-For` |
 
 ---
 
 ## Estructura
 
 ```text
-svc-usuarios/
+ms-usuarios/
 ├── config/                 # proyecto: settings, urls y wsgi
-├── comun/                  # lo compartido por todas las apps
-│   ├── views.py            #   GET /api/v1/salud/
-│   ├── errores.py          #   catálogo de errores y manejador de excepciones
-│   ├── eventos.py          #   registrar_evento(): la bitácora de auditoría
+├── comun/                  # lo compartido: errores, bitácora, permisos, roles, throttles
+├── usuarios/               # cuentas, sesiones, 2FA y administración
+│   ├── urls.py             #   rutas de /api/v1/auth/
+│   ├── urls_admin.py       #   rutas de /api/v1/usuarios/
+│   ├── models.py           #   Usuario y modelos relacionados
+│   ├── tokens.py           #   login, claims y renovación de JWT
+│   ├── management/         #   crear_admin y limpiar_accesos
 │   └── tests/
-├── usuarios/               # cuentas de usuario
-│   ├── models.py           #   modelo Usuario y cambiar_estado()
-│   ├── managers.py         #   create_user y create_superuser
-│   ├── telefono.py         #   normalización a E.164
-│   ├── admin.py            #   pantalla de usuarios del admin
-│   ├── migrations/
-│   └── tests/              #   factories.py y pruebas del modelo y del admin
-├── notificaciones/         # bandeja de salida y canales (llega en T-07)
-├── docs/
-│   ├── catalogo-errores.md # todos los códigos de error de la API
-│   └── tareas/             # una ficha de conceptos por tarea
+├── notificaciones/         # bandeja de salida, worker, canales y plantillas
+├── docs/                   # catálogo de errores y una carpeta por historia o tarea
+├── llaves/                 # llaves RS256 locales (no se suben)
 ├── .github/workflows/ci.yml
 ├── docker-compose.yml · Dockerfile
-├── requirements.txt · requirements-dev.txt
-└── pytest.ini · pyproject.toml
+├── requirements.txt
+└── conftest.py · pytest.ini · pyproject.toml
 ```
 
 Por qué tres apps: `config/` es el proyecto y cada app agrupa un tema (es la convención de Django), con lo que cada escuadra trabaja en su parte. `notificaciones` está separada porque podría volverse su propio servicio más adelante.
@@ -122,10 +124,11 @@ en una rama o en el backlog. Una ruta pública puede usarse sin token y, por lo 
 | `POST` | `/api/v1/auth/2fa/activar/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` + `ContrasenaDefinitiva` |
 | `POST` | `/api/v1/auth/2fa/confirmar/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` + `ContrasenaDefinitiva` |
 | `POST` | `/api/v1/auth/2fa/desactivar/` | Disponible | No | Sí | Sí | No | `IsAuthenticated` + `ContrasenaDefinitiva` |
+| `POST` | `/api/v1/auth/2fa/verificar/` | Disponible | Sí⁴ | Sí | Sí | Sí | `AllowAny` + token temporal del login |
 | `POST` | `/api/v1/auth/activar/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/reenviar-codigo/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/token/renovar/` | Disponible | Sí² | Sí | Sí | Sí | `AllowAny` + token de renovación válido |
-| `POST` | `/api/v1/auth/logout/` | Planeado (HU-08) | No | Sí | Sí | Sí | `IsAuthenticated` |
+| `POST` | `/api/v1/auth/logout/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` |
 | `POST` | `/api/v1/auth/logout-todo/` | Disponible | No | Sí | Sí | Sí | `IsAuthenticated` |
 | `POST` | `/api/v1/auth/recuperar/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
 | `POST` | `/api/v1/auth/restablecer/` | Disponible | Sí | Sí | Sí | Sí | `AllowAny` |
@@ -135,13 +138,14 @@ en una rama o en el backlog. Una ruta pública puede usarse sin token y, por lo 
 | `POST` | `/api/v1/auth/perfil/contacto/solicitar/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado + contraseña actual |
 | `POST` | `/api/v1/auth/perfil/contacto/confirmar/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado + código del contacto nuevo |
 | `GET` | `/api/v1/auth/accesos/` | Disponible | No | Sí | Sí | Sí | Propietario autenticado |
-| `POST` | `/api/v1/auth/eliminar-cuenta/` | Planeado (ST-174) | No | Sí | Sí | Sí³ | Propietario autenticado |
+| `POST` | `/api/v1/auth/eliminar-cuenta/` | Disponible | No | Sí | Sí | Sí³ | Propietario autenticado + contraseña actual |
 | `GET`, `POST` | `/api/v1/usuarios/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `PATCH` | `/api/v1/usuarios/{id}/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `POST` | `/api/v1/usuarios/{id}/desactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `POST` | `/api/v1/usuarios/{id}/reactivar/` | Disponible | No | No | No | Sí | `EsAdministrador` |
-| `PATCH` | `/api/v1/usuarios/{id}/rol/` | Planeado (ST-131) | No | No | No | Sí | `EsAdministrador` |
+| `PATCH` | `/api/v1/usuarios/{id}/rol/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `POST` | `/api/v1/usuarios/{id}/restablecer-password/` | Disponible | No | No | No | Sí | `EsAdministrador` |
+| `POST` | `/api/v1/usuarios/{id}/desbloquear/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 | `GET` | `/api/v1/auditoria/` | Disponible | No | No | No | Sí | `EsAdministrador` |
 
 ¹ El campo `rol` de `Usuario` no concede acceso al administrador de Django. `/admin/` exige una cuenta con
@@ -151,8 +155,11 @@ en una rama o en el backlog. Una ruta pública puede usarse sin token y, por lo 
 
 ³ El único administrador del sistema no puede eliminar su propia cuenta, según HU-23.
 
-Para los endpoints de DRF, cualquier vista que no declare permisos hereda `IsAuthenticated`. ST-128 aplicará las
-clases de `comun/permisos.py` cuando una ruta necesite restringirse a un rol concreto o al dueño del recurso.
+⁴ Es el segundo paso del login: no usa token de acceso, pero sí el token temporal que entrega el login cuando la cuenta tiene 2FA.
+
+`EsAdministrador` exige además que la sesión haya pasado la verificación en dos pasos (claim `mfa`).
+
+Para los endpoints de DRF, cualquier vista que no declare permisos hereda `IsAuthenticated` y `ContrasenaDefinitiva`. Las rutas restringidas a un rol usan las clases de `comun/permisos.py`.
 La prueba `test_todo_metodo_api_esta_en_la_matriz_de_autorizacion` de
 [`usuarios/tests/test_autorizacion_endpoints.py`](usuarios/tests/test_autorizacion_endpoints.py) falla si se agrega
 una combinación de ruta y método HTTP bajo `/api/` sin clasificarla en la matriz ejecutable de ST-129.
@@ -226,7 +233,7 @@ registrar_evento("login_fallido", usuario, request, resultado="error", motivo="c
 ### Política de contraseñas (T-12)
 <!-- t-12/st-105 -->
 
-Se aplica con `validate_password()` en el registro (`usuarios/serializers.py`). Recuperación, cambio de contraseña y contraseñas temporales la usarán al integrarse (HU-10, HU-11 y HU-15).
+Se aplica con `validate_password()` en el registro, el cambio y el restablecimiento de contraseña, y en `crear_admin`.
 
 | Regla | Implementación (`AUTH_PASSWORD_VALIDATORS` en `config/settings.py`) |
 |---|---|
@@ -277,6 +284,8 @@ Sin Docker, con **Python 3.12**, un PostgreSQL local y las variables de `.env` e
 
 ```bash
 pip install -r requirements.txt
+python manage.py migrate
+python manage.py createcachetable
 pytest
 ```
 
@@ -346,7 +355,7 @@ Somos varias personas en un solo repositorio. Estas reglas evitan casi todos los
 | `ModuleNotFoundError` de una librería nueva | La imagen no se reconstruyó | `docker compose build` |
 | `port is already allocated` | Otro programa usa el 8000 o el 5432 | Cambia el puerto de la izquierda: `"8001:8000"` |
 | El 404 sale en HTML, no en JSON | `DEBUG=True` | Es lo esperado en desarrollo; con `DEBUG=False` responde JSON |
-| Un 401 llega como 403 | La primera clase de autenticación no declara `authenticate_header()` | Ver la ficha [T-03](docs/tareas/T-03.md) |
+| Un 401 llega como 403 | La primera clase de autenticación no declara `authenticate_header()` | Revisa `DEFAULT_AUTHENTICATION_CLASSES` en `config/settings.py` |
 
 ---
 
@@ -354,7 +363,7 @@ Somos varias personas en un solo repositorio. Estas reglas evitan casi todos los
 
 1. `git log --oneline --reverse` muestra las tareas en el orden en que se construyeron.
 2. `git show <commit>` enseña exactamente qué cambió en cada una.
-3. Antes de leer el código de una tarea, lee su ficha: [T-01](docs/tareas/T-01.md) · [T-06](docs/tareas/T-06.md) · [T-02](docs/tareas/T-02.md) · [T-03](docs/tareas/T-03.md).
+3. Antes de leer el código de una subtarea, lee su documento en [`docs/`](docs/).
 
 ---
 

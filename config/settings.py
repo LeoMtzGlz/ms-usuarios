@@ -313,6 +313,14 @@ SIMPLE_JWT = {
 # t-07/st-36: Canal por defecto para las notificaciones
 CANAL_NOTIFICACIONES = env("CANAL_NOTIFICACIONES", default="consola")
 
+# t-09/st-48: Configuración de WhatsApp Cloud API
+WHATSAPP_ACCESS_TOKEN = env("WHATSAPP_ACCESS_TOKEN", default="")
+WHATSAPP_PHONE_NUMBER_ID = env("WHATSAPP_PHONE_NUMBER_ID", default="")
+WHATSAPP_BUSINESS_ACCOUNT_ID = env("WHATSAPP_BUSINESS_ACCOUNT_ID", default="")
+WHATSAPP_API_VERSION = env("WHATSAPP_API_VERSION", default="v25.0")
+WHATSAPP_TEMPLATE_NAME = env("WHATSAPP_TEMPLATE_NAME", default="codigo_verificacion")
+WHATSAPP_TEMPLATE_LANG = env("WHATSAPP_TEMPLATE_LANG", default="es_MX")
+
 # T-08/ST-41: Configuración del correo electrónico
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
