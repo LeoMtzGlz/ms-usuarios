@@ -25,11 +25,10 @@ class CanalCaptura:
         self.destinos = []
         self.error = error
 
-    def enviar(self, destino, asunto, texto, html=None):
+    def enviar(self, destino, asunto, texto, html=None, codigo=None):
         if self.error:
             raise self.error
         self.destinos.append(destino)
-
 
 def solicitar(usuario, tipo, valor, password=PASSWORD_PRUEBA):
     return api_de(usuario).post(

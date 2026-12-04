@@ -4,7 +4,7 @@ from django.core import mail
 from django.test import override_settings
 
 from notificaciones import worker
-from notificaciones.canales import CanalConsola, CanalCorreo
+from notificaciones.canales import CanalConsola, CanalCorreo, CanalWhatsApp
 from notificaciones.models import Notificacion
 from notificaciones.services import obtener_canal
 
@@ -30,15 +30,22 @@ def test_usa_el_canal_que_recibe():
     assert isinstance(obtener_canal("consola"), CanalConsola)
 
 
+# t-09/st-48: WhatsApp ya tiene su clase
+@override_settings(CANAL_NOTIFICACIONES="correo")
+def test_whatsapp_usa_su_propia_clase():
+    assert isinstance(obtener_canal("whatsapp"), CanalWhatsApp)
+
+
 @override_settings(CANAL_NOTIFICACIONES="correo")
 def test_sin_argumento_usa_el_setting():
     assert isinstance(obtener_canal(), CanalCorreo)
 
 
+# t-09/st-48: antes se probaba con "whatsapp"; ahora se usa un canal que no existe
 @override_settings(CANAL_NOTIFICACIONES="correo")
 def test_canal_sin_clase_lanza_error():
-    with pytest.raises(ValueError, match="whatsapp"):
-        obtener_canal("whatsapp")
+    with pytest.raises(ValueError, match="sms"):
+        obtener_canal("sms")
 
 
 @pytest.mark.django_db
@@ -47,6 +54,9 @@ def test_canal_sin_clase_lanza_error():
     TEMPLATES=PLANTILLAS_PRUEBA,
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEFAULT_FROM_EMAIL="notificaciones@ejemplo.com",
+    # t-09/st-48: sin credenciales, para que la prueba nunca llame a Meta de verdad
+    WHATSAPP_ACCESS_TOKEN="",
+    WHATSAPP_PHONE_NUMBER_ID="",
 )
 def test_worker_manda_cada_notificacion_por_su_canal(usuario):
     datos = {"plantilla": "prueba", "contexto": {"codigo": "123456"}}
@@ -62,7 +72,7 @@ def test_worker_manda_cada_notificacion_por_su_canal(usuario):
     assert por_correo.estado == Notificacion.ESTADO_ENVIADA
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == [usuario.email]
-    # WhatsApp aún no tiene clase (T-09): falla y queda pendiente para reintento (ST-52);
+    # t-09/st-48: WhatsApp sin credenciales falla y queda pendiente para reintento (ST-52);
     # tras 3 ciclos sale por correo con la copia de respaldo.
     assert por_whatsapp.estado == Notificacion.ESTADO_PENDIENTE
-    assert "No hay canal disponible para: whatsapp" in por_whatsapp.error
+    assert "Faltan WHATSAPP_ACCESS_TOKEN" in por_whatsapp.error

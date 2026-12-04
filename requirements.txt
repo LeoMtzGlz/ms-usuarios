@@ -18,5 +18,7 @@ qrcode[pil]==8.2 #t-30/st-206
 django-filter==26.2 # t-16/st-145
 google-auth==2.63.1 # t-33/st-219: verificar el ID token de Google
 requests==2.34.2 # t-33/st-219: transporte HTTP de google-auth (llaves públicas de Google)
-httpx==0.28.1 # t-38/st-237: llamar al servicio externo con timeout
+
+httpx==0.28.1 # t-09/st-48, t-38/st-237: llamar al servicio externo con timeout
+
 respx==0.22.0 # t-38/st-239: Simular servicios externos en pruebas
